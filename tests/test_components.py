@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QPushButton
 
 from app.ui import components as ui_components
 from app.ui import theme
-from app.ui.components import MetricCard, PerfChart, RingCard, Sparkline
+from app.ui.components import MetricCard, PerfChart, RingCard, Sparkline, WrapLabel
 
 
 def test_level_color_thresholds() -> None:
@@ -481,6 +481,16 @@ def test_empty_hint_fits_short_table_at_high_scale(qapp) -> None:
         assert hint.heightForWidth(hint.width()) <= hint.height() + 3
     finally:
         theme.set_ui_scale(original)
+
+
+def test_wrap_label_grows_for_wrapped_text(qapp) -> None:
+    label = WrapLabel("short")
+    label.setFixedWidth(120)
+    label.setText(" ".join(["console"] * 24))
+    qapp.processEvents()
+    needed = label.heightForWidth(label.width())
+    assert needed > 0
+    assert label.minimumHeight() >= needed
 
 
 def test_perf_chart_title_wraps_long_text(qapp) -> None:

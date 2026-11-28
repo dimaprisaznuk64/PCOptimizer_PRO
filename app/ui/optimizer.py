@@ -26,7 +26,7 @@ from app.restore import (
 
 from .activity import outcome_level
 from .activity import record as log_action
-from .components import CardTitleLabel, glyph_tile
+from .components import CardTitleLabel, WrapLabel, glyph_tile
 from .tasks import Task
 from .theme import CARD_PADDING, PAGE_MARGINS, SPACING_MD, SPACING_SM, SPACING_XS
 
@@ -180,10 +180,9 @@ class OptimizerPage(QWidget):
             head.addWidget(apply_button)
             card_layout.addLayout(head)
 
-            summary = QLabel(tr(_PROFILE_DESC_TR.get(name.lower(), "opt_desc")))
+            summary = WrapLabel(tr(_PROFILE_DESC_TR.get(name.lower(), "opt_desc")))
             summary.setProperty("profile", name.lower())
             summary.setObjectName("cardSub")
-            summary.setWordWrap(True)
             card_layout.addWidget(summary)
 
             match_label = QLabel("")
@@ -212,21 +211,18 @@ class OptimizerPage(QWidget):
 
         self.state_rows: dict[str, QLabel] = {}
         for key in ("power", "game_mode", "hags", "visual", "privileges"):
-            row = QLabel("…")
+            row = WrapLabel("…")
             row.setObjectName("cardRow")
-            row.setWordWrap(True)
             self.state_rows[key] = row
             state_layout.addWidget(row)
 
-        self.state_errors = QLabel("")
+        self.state_errors = WrapLabel("")
         self.state_errors.setObjectName("cardSub")
-        self.state_errors.setWordWrap(True)
         self.state_errors.setVisible(False)
         state_layout.addWidget(self.state_errors)
 
-        self.note = QLabel(tr("opt_note"))
+        self.note = WrapLabel(tr("opt_note"))
         self.note.setObjectName("cardSub")
-        self.note.setWordWrap(True)
         state_layout.addWidget(self.note)
         state_layout.addStretch(1)
 
@@ -239,16 +235,14 @@ class OptimizerPage(QWidget):
         self._preview_title = CardTitleLabel(tr("opt_preview_title"))
         preview_layout.addWidget(self._preview_title)
 
-        self.preview_hint = QLabel(tr("opt_preview_hint"))
+        self.preview_hint = WrapLabel(tr("opt_preview_hint"))
         self.preview_hint.setObjectName("cardSub")
-        self.preview_hint.setWordWrap(True)
         preview_layout.addWidget(self.preview_hint)
 
         self.preview_rows: dict[str, QLabel] = {}
         for key in _PREVIEW_FIELDS:
-            row = QLabel("")
+            row = WrapLabel("")
             row.setObjectName("cardRow")
-            row.setWordWrap(True)
             row.setVisible(False)
             self.preview_rows[key] = row
             preview_layout.addWidget(row)

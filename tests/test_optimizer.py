@@ -597,6 +597,31 @@ def test_optimizer_page_loads_state(qapp, tmp_path) -> None:
     assert not page.state_errors.isVisible()
 
 
+def test_optimizer_page_wrapped_text_fits_at_high_scale(qapp, tmp_path) -> None:
+    from app.i18n.service import I18nService
+    from app.ui import theme
+
+    language = I18nService.instance()
+    previous_language = language.current_language
+    previous_scale = theme.UI_SCALE
+    language.set_language("UA", emit=False)
+    theme.set_ui_scale(150)
+    try:
+        page = OptimizerPage(service=FakeOptimizerService(tmp_path))
+        page.resize(1120, 680)
+        page.show()
+        page.start_refresh()
+        assert _wait_until(qapp, lambda: page._state is not None)
+        qapp.processEvents()
+        for label in (page.note, page.state_rows["privileges"]):
+            needed = label.heightForWidth(label.width())
+            assert needed > 0
+            assert label.height() >= needed
+    finally:
+        theme.set_ui_scale(previous_scale)
+        language.set_language(previous_language, emit=False)
+
+
 def test_optimizer_page_apply_calls_service(qapp, tmp_path, monkeypatch) -> None:
     from PySide6.QtWidgets import QMessageBox
 

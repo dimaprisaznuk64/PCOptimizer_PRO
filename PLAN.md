@@ -1,6 +1,15 @@
 ﻿# Development Plan
 
 ## Status
+- Uncommitted after v2.3.4 — full 23-page visual audit in EN/UA at 100/125/150%
+  fixed scaled wrapping/clipping: new `WrapLabel` grows to its wrapped content,
+  launcher tiles/details/splitter and grid columns scale together (no horizontal
+  scroll at 150%), optimizer/processes long labels wrap honestly, and network
+  tables use `ElideRight` with horizontal scrollbars disabled. Final audit:
+  **REAL ISSUES 0**, `snapshot_errors` empty in all 6 cases (only the expected
+  Startup table h-scroll remains). Verification: **1049 passed / 2 skipped in
+  200.53 s**; `ruff`, `mypy` (128 files), `compileall`, `git diff --check` clean.
+  No version bump, build, commit or release yet.
 - Released in v2.3.4 — single-instance acquisition now serializes stale-server
   removal/listen with a cross-process `QLockFile` and re-probes under the lock,
   closing the TOCTOU race between two launches; the hidden Operations page
@@ -831,13 +840,30 @@
   history/activity). Frozen exe `2.1.1.0` built and smoke-tested; portable zip
   and installer built locally; tag/release published on GitHub.
 
+## Post-v2.3.4 visual audit (uncommitted)
+
+- Harness: `%TEMP%\opencode\visual_audit_v234.py` + `summarize_audit_v234.py`,
+  23 pages × `EN/UA` × `100/125/150%`, `PCOPTIMIZER_DATA` isolated, live
+  `SensorManager` snapshot, `MIN_DIFF=8`. Reports:
+  `%TEMP%\opencode\audit_v234_fixed2\{EN,UA}_{100,125,150}\report.json` and
+  `summary.json`.
+- Fixed the 12 real candidates from the first pass (`EN_125/150 launcher` path,
+  `UA_125/150 launcher` path, 4× `UA_150` «Грати» buttons, `UA_125/150 optimizer`
+  long notes/state rows, `UA_150 processes` hint, `UA_150 network` ping-table
+  h-scroll) plus the residual `UA/EN_150 launcher` h-scroll found on re-audit.
+- Regression tests added in `tests/test_components.py`, `tests/test_launcher.py`,
+  `tests/test_optimizer.py`, `tests/test_processes.py`, `tests/test_network.py`
+  (+5 tests total). Static/full checks: `ruff` clean, `mypy` 128 files clean,
+  full suite **1049 passed / 2 skipped in 200.53 s**.
+
 ## Next
 
-- v2.3.2 is committed as `e89de8d` and released from `6399f20`; the shipped
-  reliability fixes cover Cleaner whitelist/schedule safety, history append
-  retries and honest gaming-mode state on persistence failure.
+- v2.3.4 is committed as `b7c7952` and released from tag `v2.3.4`; the post-release
+  visual-audit fixes above are still uncommitted and should be reviewed before
+  any new version bump.
 - The baseline design is frozen and the 23-module / 100-150% scaling audit is
-  complete; no further structural UI changes without a new request.
+  complete with **0 real clipping candidates**; no further structural UI changes
+  without a new request.
 - Readability follow-ups from the approved baseline are done and shipped in
   v2.0.1; user review of the live charts / Health Score breakdown is complete.
 - v2.0.x reliability: trustworthy CPU package power / thermal-throttling source

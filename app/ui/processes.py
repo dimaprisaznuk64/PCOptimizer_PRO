@@ -30,7 +30,7 @@ from app.processes import (
     ProtectedProcessError,
 )
 
-from .components import CardTitleLabel, align_numeric_headers
+from .components import CardTitleLabel, WrapLabel, align_numeric_headers
 from .context_menu import TableContextMenu, copy_text
 from .format import mb, uptime
 from .tasks import Task
@@ -178,9 +178,8 @@ class ProcessPage(QWidget):
 
         self._details_title = details_title
 
-        self.detail_name = QLabel(tr("proc_select_hint"))
+        self.detail_name = WrapLabel(tr("proc_select_hint"))
         self.detail_name.setObjectName("gpuName")
-        self.detail_name.setWordWrap(True)
         details_layout.addWidget(self.detail_name)
 
         self.protected_badge = QLabel("")
@@ -190,21 +189,18 @@ class ProcessPage(QWidget):
 
         self.detail_rows: dict[str, QLabel] = {}
         for key in ("pid", "user", "status", "cpu", "memory", "started", "uptime", "threads", "parent"):
-            label = QLabel("")
+            label = WrapLabel("")
             label.setObjectName("cardRow")
-            label.setWordWrap(True)
             self.detail_rows[key] = label
             details_layout.addWidget(label)
 
-        exe_label = QLabel("")
+        exe_label = WrapLabel("")
         exe_label.setObjectName("cardSub")
-        exe_label.setWordWrap(True)
         self.detail_exe = exe_label
         details_layout.addWidget(exe_label)
 
-        cmd_label = QLabel("")
+        cmd_label = WrapLabel("")
         cmd_label.setObjectName("cardSub")
-        cmd_label.setWordWrap(True)
         self.detail_cmd = cmd_label
         details_layout.addWidget(cmd_label)
 

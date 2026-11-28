@@ -33,9 +33,9 @@ from . import theme
 from .activity import ActivityLog
 from .activity import record as log_action
 from .combos import CompactCombo, tune_combo
-from .components import CardTitleLabel, attach_empty_hint
+from .components import CardTitleLabel, WrapLabel, attach_empty_hint
 from .tasks import Task
-from .theme import CARD_PADDING, PAGE_MARGINS, SPACING_LG, SPACING_MD, SPACING_SM
+from .theme import CARD_PADDING, PAGE_MARGINS, SPACING_LG, SPACING_MD, SPACING_SM, ls
 
 _COVER_W = 168
 _COVER_H = 94
@@ -97,7 +97,7 @@ class GameTile(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("gameTile")
-        self.setFixedWidth(_TILE_W)
+        self.setFixedWidth(ls(_TILE_W))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._game: DetectedGame | None = None
 
@@ -107,7 +107,7 @@ class GameTile(QFrame):
 
         self.cover = QLabel()
         self.cover.setObjectName("tileCover")
-        self.cover.setFixedSize(_COVER_W, _COVER_H)
+        self.cover.setFixedSize(ls(_COVER_W), ls(_COVER_H))
         self.cover.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.cover)
 
@@ -132,7 +132,7 @@ class GameTile(QFrame):
         self.star_button = QPushButton("☆")
         self.star_button.setObjectName("starButton")
         self.star_button.setCheckable(True)
-        self.star_button.setFixedWidth(32)
+        self.star_button.setFixedWidth(ls(32))
         self.star_button.clicked.connect(self._on_favorite)
         actions.addWidget(self.star_button)
         layout.addLayout(actions)
@@ -252,9 +252,10 @@ class LauncherPage(QWidget):
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # Always keep at least one full tile visible, no matter how narrow the
         # splitter gets — otherwise the tiles collapse to a sliver.
-        self._scroll.setMinimumWidth(_TILE_W + 24)
+        self._scroll.setMinimumWidth(ls(_TILE_W + 24))
         self._grid_host = QWidget()
         self._grid = QGridLayout(self._grid_host)
         self._grid.setContentsMargins(2, 2, 2, 2)
@@ -264,8 +265,8 @@ class LauncherPage(QWidget):
         splitter.addWidget(self._scroll)
 
         side = QWidget()
-        side.setMinimumWidth(_SIDE_MIN)
-        side.setMaximumWidth(_SIDE_MAX)
+        side.setMinimumWidth(ls(_SIDE_MIN))
+        side.setMaximumWidth(ls(_SIDE_MAX))
         side_layout = QVBoxLayout(side)
         side_layout.setContentsMargins(0, 0, 0, 0)
         side_layout.setSpacing(SPACING_MD)
@@ -277,16 +278,14 @@ class LauncherPage(QWidget):
         details_layout.setSpacing(SPACING_SM)
         self._details_title = CardTitleLabel(tr("launch_details"))
         details_layout.addWidget(self._details_title)
-        self.detail_name = QLabel(tr("launch_selected_hint"))
+        self.detail_name = WrapLabel(tr("launch_selected_hint"))
         self.detail_name.setObjectName("gpuName")
-        self.detail_name.setWordWrap(True)
         self.detail_name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         details_layout.addWidget(self.detail_name)
         self.detail_rows: dict[str, QLabel] = {}
         for key in ("source", "status", "path", "last_played", "play_count"):
-            row = QLabel("")
+            row = WrapLabel("")
             row.setObjectName("cardRow")
-            row.setWordWrap(True)
             # Ignore sizeHint width: an unbreakable long path would otherwise
             # force the side panel to expand and squeeze the tiles.
             row.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -329,7 +328,7 @@ class LauncherPage(QWidget):
         splitter.setStretchFactor(1, 1)
         # stretchFactor only applies when the user resizes; the initial split
         # comes from sizeHint, so pin the starting sizes explicitly.
-        splitter.setSizes([900, _SIDE_MIN + 60])
+        splitter.setSizes([ls(900), ls(_SIDE_MIN + 60)])
         layout.addWidget(splitter, 1)
 
     # ---------- lifecycle ----------
@@ -432,7 +431,9 @@ class LauncherPage(QWidget):
     def _render_grid(self) -> None:
         self._clear_grid()
         width = self._grid_host.width() or self._scroll.width()
-        self._cols = max(1, (width - 2) // (_TILE_W + 14)) if width > _TILE_W else 3
+        tile_width = ls(_TILE_W)
+        col_width = tile_width + ls(14)
+        self._cols = max(1, (width - 2) // col_width) if width > tile_width else 3
         for index, game in enumerate(self._games.values()):
             tile = GameTile()
             tile.set_game(game, self._service.is_favorite(game.id))

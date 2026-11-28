@@ -3,6 +3,8 @@ from __future__ import annotations
 import time
 
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHeaderView
 
 from app.network import CheckResult, NetworkError, NetworkService, PingResult
 from app.network.service import parse_ping
@@ -288,3 +290,29 @@ def test_network_page_busy_disables_buttons(qapp) -> None:
     assert not page.flush_button.isEnabled()
     assert _wait_until(qapp, lambda: page.ping_table.rowCount() == 1)
     assert page.ping_button.isEnabled()
+
+
+def test_network_tables_never_show_horizontal_scrollbar(qapp) -> None:
+    from app.i18n.service import I18nService
+    from app.ui import theme
+
+    language = I18nService.instance()
+    previous_language = language.current_language
+    previous_scale = theme.UI_SCALE
+    language.set_language("UA", emit=False)
+    theme.set_ui_scale(150)
+    try:
+        page = NetworkPage(service=FakeNetworkService())
+        page.resize(1120, 680)
+        page.show()
+        qapp.processEvents()
+        for table in (page.ping_table, page.diag_table):
+            assert table.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        header = page.ping_table.horizontalHeader()
+        assert all(
+            header.sectionResizeMode(index) == QHeaderView.ResizeMode.Stretch
+            for index in range(header.count())
+        )
+    finally:
+        theme.set_ui_scale(previous_scale)
+        language.set_language(previous_language, emit=False)

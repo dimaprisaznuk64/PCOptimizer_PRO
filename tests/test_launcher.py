@@ -446,3 +446,42 @@ def test_clear_history_button_fits_active_language(qapp, tmp_path) -> None:
         assert button.minimumWidth() >= button.sizeHint().width()
     finally:
         service.set_language(previous, emit=False)
+
+
+def test_launcher_scaled_layout_fits_long_path(qapp, tmp_path) -> None:
+    from app.i18n.service import I18nService
+    from app.ui import theme
+
+    long_path = r"D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"
+    games = [DetectedGame("cs2", "Counter-Strike 2", "Steam", long_path, True, False)]
+    language = I18nService.instance()
+    previous_language = language.current_language
+    previous_scale = theme.UI_SCALE
+    language.set_language("UA", emit=False)
+    theme.set_ui_scale(150)
+    try:
+        page = LauncherPage(CannedLauncher(tmp_path, games=games))
+        page.resize(1440, 860)
+        page.show()
+        page.start_refresh()
+        assert _wait_until(qapp, lambda: len(page._tiles) == 1)
+        page.select_game("cs2")
+        qapp.processEvents()
+
+        path = page.detail_rows["path"]
+        needed = path.heightForWidth(path.width())
+        assert needed > 0
+        assert path.height() >= needed
+        from PySide6.QtCore import Qt
+
+        assert page._scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        tile_width = max(tile.width() for tile in page._tiles.values())
+        grid_width = (
+            page._cols * tile_width + (page._cols - 1) * page._grid.horizontalSpacing()
+        )
+        assert grid_width <= page._scroll.viewport().width()
+        play = next(iter(page._tiles.values())).play_button
+        assert play.width() >= play.sizeHint().width()
+    finally:
+        theme.set_ui_scale(previous_scale)
+        language.set_language(previous_language, emit=False)

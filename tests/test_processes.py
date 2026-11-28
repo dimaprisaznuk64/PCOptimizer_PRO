@@ -228,6 +228,29 @@ def test_page_end_process_flow(qapp) -> None:
     assert "Ended helper.exe" in page.status_label.text()
 
 
+def test_page_detail_hint_fits_at_high_scale(qapp) -> None:
+    from app.i18n.service import I18nService
+    from app.ui import theme
+
+    language = I18nService.instance()
+    previous_language = language.current_language
+    previous_scale = theme.UI_SCALE
+    language.set_language("UA", emit=False)
+    theme.set_ui_scale(150)
+    try:
+        page, _service = _stub_page(qapp)
+        page.resize(1120, 680)
+        page.show()
+        qapp.processEvents()
+        label = page.detail_name
+        needed = label.heightForWidth(label.width())
+        assert needed > 0
+        assert label.height() >= needed
+    finally:
+        theme.set_ui_scale(previous_scale)
+        language.set_language(previous_language, emit=False)
+
+
 def test_real_service_page_lists_processes(qapp) -> None:
     page = ProcessPage()
     page.refresh()
