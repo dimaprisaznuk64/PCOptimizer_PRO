@@ -1,7 +1,7 @@
 ﻿# Development Plan
 
 ## Status
-- Uncommitted after v2.3.4 — full 23-page visual audit in EN/UA at 100/125/150%
+- Released in v2.3.5 — full 23-page visual audit in EN/UA at 100/125/150%
   fixed scaled wrapping/clipping: new `WrapLabel` grows to its wrapped content,
   launcher tiles/details/splitter and grid columns scale together (no horizontal
   scroll at 150%), optimizer/processes long labels wrap honestly, and network
@@ -9,7 +9,6 @@
   **REAL ISSUES 0**, `snapshot_errors` empty in all 6 cases (only the expected
   Startup table h-scroll remains). Verification: **1049 passed / 2 skipped in
   200.53 s**; `ruff`, `mypy` (128 files), `compileall`, `git diff --check` clean.
-  No version bump, build, commit or release yet.
 - Released in v2.3.4 — single-instance acquisition now serializes stale-server
   removal/listen with a cross-process `QLockFile` and re-probes under the lock,
   closing the TOCTOU race between two launches; the hidden Operations page
@@ -840,7 +839,7 @@
   history/activity). Frozen exe `2.1.1.0` built and smoke-tested; portable zip
   and installer built locally; tag/release published on GitHub.
 
-## Post-v2.3.4 visual audit (uncommitted)
+## Post-v2.3.4 visual audit (shipped in v2.3.5)
 
 - Harness: `%TEMP%\opencode\visual_audit_v234.py` + `summarize_audit_v234.py`,
   23 pages × `EN/UA` × `100/125/150%`, `PCOPTIMIZER_DATA` isolated, live
@@ -858,9 +857,8 @@
 
 ## Next
 
-- v2.3.4 is committed as `b7c7952` and released from tag `v2.3.4`; the post-release
-  visual-audit fixes above are still uncommitted and should be reviewed before
-  any new version bump.
+- v2.3.5 carries the post-v2.3.4 visual-audit fixes above; the baseline design is
+  frozen and no structural UI changes are planned without a new request.
 - The baseline design is frozen and the 23-module / 100-150% scaling audit is
   complete with **0 real clipping candidates**; no further structural UI changes
   without a new request.
