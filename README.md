@@ -322,6 +322,11 @@ main.py
 
 Готові збірки — у розділі [Releases](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases).
 
+Актуальний реліз — [v2.3.5](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.3.5)
+(CI Release run `46197569218`, `success`). SHA-256 асетів: інсталятор
+`f4481ad30ae08e5f926dbbeade781bfff95150c1469ba8dd853d569b08d909b6`,
+портативна збірка `744ec8fbc09cbf9101f2f89779007005373375fab0ff3395ad80c1a6844a099c`.
+
 ## Запуск з джерел
 
 Потрібен Python 3.13 (Windows 10/11 x64).

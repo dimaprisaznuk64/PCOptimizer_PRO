@@ -8,7 +8,11 @@
   tables use `ElideRight` with horizontal scrollbars disabled. Final audit:
   **REAL ISSUES 0**, `snapshot_errors` empty in all 6 cases (only the expected
   Startup table h-scroll remains). Verification: **1049 passed / 2 skipped in
-  200.53 s**; `ruff`, `mypy` (128 files), `compileall`, `git diff --check` clean.
+  200.53 s**; post-bump full suite **1049 passed / 2 skipped in 223.88 s**;
+  `ruff`, `mypy` (128 files), `compileall`, `git diff --check` clean.
+  Release: commit `2901041`, tag `v2.3.5`, CI Release run `46197569218`
+  (`success`); local exe `2.3.5.0` / portable / installer / src zip built,
+  smoke-tested, and `app_run` silently upgraded 2.3.4.0→2.3.5.0.
 - Released in v2.3.4 — single-instance acquisition now serializes stale-server
   removal/listen with a cross-process `QLockFile` and re-probes under the lock,
   closing the TOCTOU race between two launches; the hidden Operations page
@@ -853,7 +857,19 @@
 - Regression tests added in `tests/test_components.py`, `tests/test_launcher.py`,
   `tests/test_optimizer.py`, `tests/test_processes.py`, `tests/test_network.py`
   (+5 tests total). Static/full checks: `ruff` clean, `mypy` 128 files clean,
-  full suite **1049 passed / 2 skipped in 200.53 s**.
+  full suite **1049 passed / 2 skipped in 200.53 s**; post-bump verification
+  **1049 passed / 2 skipped in 223.88 s**.
+- Release v2.3.5: commit `2901041`, tag `v2.3.5`, CI Release run
+  `46197569218` = `success`; [Release v2.3.5](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.3.5)
+  published with installer (43,433,035 B, sha256 `f4481ad30ae08e5f926dbbeade781bfff95150c1469ba8dd853d569b08d909b6`)
+  and portable (62,362,116 B, sha256 `744ec8fbc09cbf9101f2f89779007005373375fab0ff3395ad80c1a6844a099c`).
+  Local artifacts: exe `2.3.5.0` (5,803,042 B, sha256 `13fc5c1fa911b6406648b13c8871a604be1d59bb770fe96cef35ab67f4afa53f`),
+  portable `dist\PCOptimizer_PRO_2.3.5_portable.zip` (56,813,528 B, sha256 `627a940e8adb16bd02bacc18dc674d1ed06e5b7490917a06cca01ce48f3a58bc`),
+  installer `dist\installer\PCOptimizer_PRO_Setup_2.3.5.exe` (41,340,487 B, sha256 `5200831c8f209ece81073482d948fab3bc643da66c325ee1371e62bb2f5bb036`),
+  src zip `dist\PCOptimizer_PRO_src_v2.3.5.zip` (8,823,642 B, sha256 `2555e8cb8cec8df87d9f1c1f7a3f96aeda302eb7600d9b6f660700e0194e28bb`).
+  Smoke: frozen exe and installed `app_run` both alive with log line
+  `starting PCOptimizer PRO 2.3.5`; Desktop shortcut targets `app_run`;
+  stale 2.3.4 artifacts removed.
 
 ## Next
 
