@@ -13,6 +13,13 @@
   Release: commit `2901041`, tag `v2.3.5`, CI Release run `46197569218`
   (`success`); local exe `2.3.5.0` / portable / installer / src zip built,
   smoke-tested, and `app_run` silently upgraded 2.3.4.0→2.3.5.0.
+- External v2.3.5 review reconciled — the reported «light areas» in the dark UI
+  were a screenshot-harness artifact (`theme.apply(app)` was missing in the
+  throwaway capture script), not an application defect. All 24 `v2.3.5_*.png`
+  screenshots were regenerated with the theme applied (dashboard bright pixels
+  37.59% → 3.26%); Cleaner junction/symlink safety was re-verified live.
+  Verification: **1049 passed / 2 skipped in 199.09 s**, `ruff`, `mypy`
+  (128 files), `compileall`, `git diff --check` clean.
 - Released in v2.3.4 — single-instance acquisition now serializes stale-server
   removal/listen with a cross-process `QLockFile` and re-probes under the lock,
   closing the TOCTOU race between two launches; the hidden Operations page
@@ -870,6 +877,25 @@
   Smoke: frozen exe and installed `app_run` both alive with log line
   `starting PCOptimizer PRO 2.3.5`; Desktop shortcut targets `app_run`;
   stale 2.3.4 artifacts removed.
+
+## Post-v2.3.5 external review reconciliation
+
+- An independent static review of the v2.3.5 source archive flagged «large light
+  areas in the dark interface» (temperature card and controls). Reproduced with
+  the repo's own capture helper: it built `MainWindow` without calling
+  `theme.apply(app)`, so topbar/sidebar/scroll-area viewports kept the system
+  light palette while cards with inline styles stayed dark. Dashboard bright
+  pixels: 37.59% before vs 3.26% after applying the theme — no application code
+  defect.
+- Fixed the helper (`%TEMP%\opencode\shoot_v235.py`) and regenerated all 24
+  `docs/screenshots/v2.3.5_*.png`; every screenshot is non-blank and dark-themed
+  (corner/topbar/sidebar sampled as `(3, 5, 11)`).
+- Safety spot-check: a real Windows junction inside a Cleaner target was skipped
+  (sentinel file survived), unsafe roots (`C:\`, user profile, `LOCALAPPDATA`)
+  were refused, and targeted Cleaner/Optimizer/Startup/Restore tests passed
+  (140 passed, 1 skipped).
+- The reviewer could not run `pytest`/`ruff` because PySide6/Ruff were absent in
+  their sandbox; locally the full suite is green: **1049 passed / 2 skipped**.
 
 ## Next
 
