@@ -295,8 +295,8 @@ def resource_metrics(snapshot) -> ResourceMetrics:
         if values:
             system_temp = max(values)
     gpu_percent = gpu_temp = gpu_hotspot = None
-    if snapshot.gpus:
-        gpu = snapshot.gpus[0]
+    gpu = next((item for item in snapshot.gpus if not getattr(item, "stale", False)), None)
+    if gpu is not None:
         gpu_percent = getattr(gpu, "utilization", None)
         gpu_temp = getattr(gpu, "temperature", None)
         gpu_hotspot = getattr(gpu, "temperature_hotspot", None)

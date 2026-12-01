@@ -897,6 +897,28 @@
 - The reviewer could not run `pytest`/`ruff` because PySide6/Ruff were absent in
   their sandbox; locally the full suite is green: **1049 passed / 2 skipped**.
 
+## Post-v2.3.5 reliability batch (verified, pending release)
+
+- Stale-GPU consistency: `Snapshot.gpu` now returns the first non-stale GPU and a
+  new `Snapshot.live_gpus` helper exists, so telemetry (`gaming/telemetry.py`)
+  and history (`history/service.py`) no longer sample a cached/stale GPU when a
+  live one exists — matching how alerts, health, temperature and dashboard
+  already filter stale GPUs.
+- Restore points for non-admins: `create()` runs the before/after
+  `Get-ComputerRestorePoint` snapshots inside the SAME elevated PowerShell (one
+  UAC prompt, reliable verification), passing the elevated child's output back
+  through temp `.out`/`.err` files. The `.err` cleanup path now matches the file
+  the wrapper actually writes.
+- Startup folder removal: new `_move_file()` handles cross-volume moves
+  (EXDEV / WinError 17) with `shutil.copy2` + unlink instead of failing an
+  `os.replace` between drives.
+- Regression tests added: `test_snapshot_gpu_property_skips_stale_and_live_gpus_filters`,
+  `test_resource_metrics_skips_stale_gpu`, `test_record_skips_stale_gpu` (plus the
+  batch's restore/startup tests).
+- Verification: **1056 passed / 2 skipped in 190.44 s**; `ruff check .`,
+  `mypy app` (Success, 128 files), `git diff --check` clean (CRLF warnings only).
+  Not committed/bumped/built yet.
+
 ## Next
 
 - v2.3.5 carries the post-v2.3.4 visual-audit fixes above; the baseline design is

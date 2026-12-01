@@ -87,8 +87,15 @@ class Snapshot:
     errors: Mapping[str, str] = field(default_factory=dict)
 
     @property
+    def live_gpus(self) -> tuple[GpuStat, ...]:
+        return tuple(g for g in self.gpus if not getattr(g, "stale", False))
+
+    @property
     def gpu(self) -> GpuStat | None:
-        return self.gpus[0] if self.gpus else None
+        for gpu in self.gpus:
+            if not getattr(gpu, "stale", False):
+                return gpu
+        return None
 
     @property
     def healthy(self) -> bool:

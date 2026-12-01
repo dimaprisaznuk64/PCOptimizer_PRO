@@ -467,3 +467,24 @@ def test_thermal_backend_falls_back_to_lhm_targets(monkeypatch) -> None:
     part = backend.collect()
     assert part["thermal"].source == "lhm"
     assert part["thermal"].temperatures == (("board", 41.0), ("cpu", 71.0), ("gpu", 67.0))
+
+
+def test_snapshot_gpu_property_skips_stale_and_live_gpus_filters() -> None:
+    from app.sensors.types import GpuStat, Snapshot
+
+    stale = GpuStat(
+        index=0, name="stale", utilization=0.0, memory_used=0, memory_total=0, stale=True
+    )
+    live = GpuStat(index=1, name="live", utilization=50.0, memory_used=100, memory_total=200)
+
+    only_stale = Snapshot(ts=0.0, gpus=(stale,))
+    assert only_stale.gpu is None
+    assert only_stale.live_gpus == ()
+
+    mixed = Snapshot(ts=0.0, gpus=(stale, live))
+    assert mixed.gpu is live
+    assert mixed.live_gpus == (live,)
+
+    empty = Snapshot(ts=0.0)
+    assert empty.gpu is None
+    assert empty.live_gpus == ()

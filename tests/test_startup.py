@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 from PySide6.QtGui import QGuiApplication
@@ -304,8 +306,12 @@ def test_folder_remove_rollback_when_move_fails(tmp_path, monkeypatch) -> None:
     service, startup = _make_folder_service(tmp_path)
     item = service._folder_items(str(startup), "Startup folder")[0]
 
+    original_replace = Path.replace
+
     def refuse_move(src, dst):
-        raise OSError("sharing violation")
+        if src.name == "helper.lnk":
+            raise OSError("sharing violation")
+        return original_replace(src, dst)
 
     monkeypatch.setattr("pathlib.Path.replace", refuse_move)
     with pytest.raises(StartupError):
@@ -315,6 +321,32 @@ def test_folder_remove_rollback_when_move_fails(tmp_path, monkeypatch) -> None:
     assert (startup / "helper.lnk").exists()
     history = service.backup_dir / "history.jsonl"
     assert not history.exists() or not history.read_text(encoding="utf-8").strip()
+
+
+def test_folder_remove_copies_across_volumes(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("app.startup.service._resolve_lnk", lambda p: p)
+    service, startup = _make_folder_service(tmp_path)
+    item = service._folder_items(str(startup), "Startup folder")[0]
+
+    original_replace = Path.replace
+
+    def cross_volume(src, dst):
+        if src.name != "helper.lnk":
+            return original_replace(src, dst)
+        error = OSError(18, "cross-device link")
+        error.winerror = 17
+        raise error
+
+    monkeypatch.setattr("pathlib.Path.replace", cross_volume)
+    assert "backup saved" in service.remove(item)
+
+    assert not (startup / "helper.lnk").exists()
+    entry = json.loads(
+        (service.backup_dir / "history.jsonl").read_text(encoding="utf-8").splitlines()[-1]
+    )
+    stored = Path(entry["stored"])
+    assert stored.exists()
+    assert stored.read_text(encoding="utf-8")
 
 
 def test_task_items_walks_subfolders(tmp_path, monkeypatch) -> None:

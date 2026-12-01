@@ -251,3 +251,24 @@ def test_gaming_page_session_buttons_and_snapshot(qapp, tmp_path) -> None:
     page.compare_metric_combo.setCurrentIndex(fps_index)
     assert page.compare_chart._metric == "fps"
     assert page.compare_summary.text() == "Record sessions with before/after readings to see a delta"
+
+
+def test_resource_metrics_skips_stale_gpu() -> None:
+    snapshot = _snapshot()
+    stale = SimpleNamespace(
+        utilization=0.0,
+        temperature=None,
+        temperature_hotspot=None,
+        stale=True,
+    )
+    live = SimpleNamespace(
+        utilization=75.0,
+        temperature=68.0,
+        temperature_hotspot=79.0,
+        stale=False,
+    )
+    snapshot.gpus = (stale, live)
+    metrics = resource_metrics(snapshot)
+    assert metrics.gpu_percent == 75.0
+    assert metrics.gpu_temp == 68.0
+    assert metrics.gpu_hotspot == 79.0

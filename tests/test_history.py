@@ -478,3 +478,37 @@ def test_main_window_records_history(qapp, tmp_path, monkeypatch):
     finally:
         window.shutdown()
         window.deleteLater()
+
+
+def test_record_skips_stale_gpu(tmp_path):
+    h = PerformanceHistory(store=tmp_path / "h.jsonl")
+    snap = FakeSnapshot(gpu_util=10.0, gpu_temp=60.0, gpu_hotspot=72.0)
+    stale = SimpleNamespace(
+        utilization=0.0,
+        memory_used=0,
+        memory_total=0,
+        temperature=None,
+        temperature_hotspot=None,
+        memory_clock_mhz=None,
+        power_w=None,
+        throttling=False,
+        stale=True,
+    )
+    live = SimpleNamespace(
+        utilization=66.0,
+        memory_used=2000,
+        memory_total=4000,
+        temperature=71.0,
+        temperature_hotspot=83.0,
+        memory_clock_mhz=7000.0,
+        power_w=50.0,
+        throttling=False,
+        stale=False,
+    )
+    snap.gpus = (stale, live)
+    assert h.record(snap) is True
+    sample = h.query(1.0)[0]
+    assert sample.gpu == 66.0
+    assert sample.gpu_mem == pytest.approx(50.0)
+    assert sample.temp_gpu == 71.0
+    assert sample.gpu_hotspot == 83.0

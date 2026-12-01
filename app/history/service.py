@@ -184,8 +184,8 @@ class PerformanceHistory:
         ram = snapshot.memory.percent if snapshot.memory else None
         gpu = gpu_mem = temp_gpu = gpu_hotspot = gpu_mem_clock = gpu_power = None
         gpu_throttling = None
-        if snapshot.gpus:
-            g = snapshot.gpus[0]
+        g = next((gpu for gpu in snapshot.gpus if not getattr(gpu, "stale", False)), None)
+        if g is not None:
             gpu = g.utilization
             gpu_mem = (g.memory_used / g.memory_total * 100) if g.memory_total else None
             temp_gpu = g.temperature

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import re
+from pathlib import Path
 
 from app.changes import ChangeJournal
 from app.restore import (
@@ -59,10 +60,18 @@ class FakeRunner:
         if script is not None and "Checkpoint-Computer" in script:
             self.last_script = script
             if self.checkpoint_error:
-                return self.checkpoint_code, self.checkpoint_msg
+                message = self.checkpoint_msg or "Checkpoint failed"
+                if "PCO_RESTORE" in script:
+                    return self.checkpoint_code, f"PCO_RESTORE\t0\t{message}"
+                return self.checkpoint_code, message
             if self.add_point:
                 self._seq += 1
                 self.points.append((self._seq, "PCOptimizer_PRO test"))
+                if "PCO_RESTORE" in script:
+                    return 0, f"PCO_RESTORE\t{self._seq}\tPCOptimizer_PRO test"
+                return 0, "OK"
+            if "PCO_RESTORE" in script:
+                return 0, f"PCO_RESTORE\t0\t{self.checkpoint_msg or 'OK'}"
             return 0, "OK"
         if script is not None and "Enable-ComputerRestore" in script:
             self.last_script = script
@@ -129,6 +138,13 @@ def test_create_reports_list_failure() -> None:
     assert "Access denied" in result.message
 
 
+def test_create_non_admin_does_not_require_unprivileged_list() -> None:
+    runner = FailingListRunner(admin=False)
+    result = runner.make_service().create("PCOptimizer_PRO test")
+    assert result.ok and result.status == STATUS_CREATED
+    assert result.sequence == 101
+
+
 def test_default_powershell_path_is_absolute() -> None:
     service = RestorePointService()
     assert service._ps == POWERSHELL_PATH
@@ -143,6 +159,14 @@ def test_elevated_script_uses_configured_powershell_and_utf8() -> None:
     assert decoded is not None
     assert "Start-Process -FilePath 'C:\\Tools\\PowerShell\\powershell.exe'" in script
     assert PS_UTF8_PREFIX in decoded
+
+
+def test_elevated_script_forwards_child_output_through_result_file() -> None:
+    service = RestorePointService()
+    script = service._elevated_script("Write-Output 'x'", r"C:\Temp\pcopt_restore_test.out")
+    assert "-RedirectStandardOutput 'C:\\Temp\\pcopt_restore_test.out'" in script
+    assert "-RedirectStandardError 'C:\\Temp\\pcopt_restore_test.err'" in script
+    assert "Get-Content -LiteralPath 'C:\\Temp\\pcopt_restore_test.out' -Raw -Encoding UTF8" in script
 
 
 # ---------- create ----------
@@ -246,6 +270,26 @@ def test_enable_protection_reports_still_disabled() -> None:
     # we must report an error instead of a false positive.
     runner = FakeRunner(admin=True)
     runner.enable_disabled = True
+    result = runner.make_service().enable_protection("C:")
+    assert not result.ok
+    assert result.status == STATUS_ERROR
+    assert "still disabled" in result.message
+
+
+def test_non_admin_elevated_output_is_forwarded_to_caller() -> None:
+    class RedirectRunner(FakeRunner):
+        def run(self, args, timeout):
+            joined = " ".join(str(a) for a in args)
+            if "-RedirectStandardOutput $out" in joined or "-RedirectStandardOutput '" in joined:
+                match = re.search(r"-RedirectStandardOutput '([^']+)'", joined)
+                if match:
+                    text = "system protection is still disabled"
+                    Path(match.group(1)).write_text(text, encoding="utf-8")
+                    return 1, text
+                return 1, ""
+            return super().run(args, timeout)
+
+    runner = RedirectRunner(admin=False)
     result = runner.make_service().enable_protection("C:")
     assert not result.ok
     assert result.status == STATUS_ERROR

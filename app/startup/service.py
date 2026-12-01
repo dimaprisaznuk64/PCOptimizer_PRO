@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import errno
 import json
 import os
+import shutil
 import time
 import uuid
 import winreg
@@ -154,6 +156,23 @@ def _resolve_lnk(path: str) -> str:
         return run_in_com(work)
     except Exception:
         return path
+
+
+def _move_file(source: Path, target: Path) -> None:
+    """Move a file even when source and backup live on different volumes."""
+    try:
+        source.replace(target)
+        return
+    except OSError as exc:
+        if exc.errno != errno.EXDEV and getattr(exc, "winerror", None) != 17:
+            raise
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    try:
+        source.unlink()
+    except OSError:
+        target.unlink(missing_ok=True)
+        raise
 
 
 class StartupService:
@@ -472,7 +491,7 @@ class StartupService:
             target = Path(str(entry["original"]))
             if source.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
-                source.replace(target)
+                _move_file(source, target)
             elif not target.exists():
                 raise StartupError(f"backup file missing: {source}")
         else:
@@ -583,7 +602,7 @@ class StartupService:
         # move itself fails midway.
         self._append_history(entry)
         try:
-            source.replace(stored)
+            _move_file(source, stored)
         except OSError as e:
             self._drop_last_history()
             raise StartupError(f"cannot move {item.name}: {e}") from e

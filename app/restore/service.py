@@ -15,9 +15,12 @@ import base64
 import ctypes
 import re
 import subprocess
+import tempfile
 import time
+import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from app.changes import ChangeJournal
 from app.winpaths import POWERSHELL_PATH, PS_UTF8_PREFIX, decode_process_output
@@ -35,6 +38,7 @@ RESTORE_KEY = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore"
 FREQUENCY_VALUE = "SystemRestorePointCreationFrequency"
 
 UAC_CANCELLED_CODE = 1223
+_RESULT_TOKEN = "PCO_RESTORE"
 
 _DISABLED_MARKERS = (
     "system restore is disabled",
@@ -125,6 +129,41 @@ class RestorePointService:
             )
             return result
 
+        if not self._is_admin():
+            # A normal user cannot run Get-ComputerRestorePoint. Capture the
+            # before/after point lists inside the SAME elevated PowerShell run,
+            # so one UAC prompt is enough and verification stays reliable.
+            result = self._invoke(self._build_combined_script(label, force), 240.0)
+            if result is None:
+                return finish(
+                    RestoreResult(
+                        False, STATUS_CANCELLED, "cancelled at the UAC prompt", label=label
+                    )
+                )
+            code, text = result
+            parsed = self._parse_combined_result(text)
+            if parsed is not None:
+                seq, message = parsed
+                if seq is not None:
+                    return finish(
+                        RestoreResult(True, STATUS_CREATED, message or label, label=label, sequence=seq)
+                    )
+                lowered = message.lower()
+                if any(marker in lowered for marker in _DISABLED_MARKERS):
+                    return finish(RestoreResult(False, STATUS_DISABLED, message, label=label))
+                if code == 0:
+                    return finish(
+                        RestoreResult(False, STATUS_SKIPPED, message or "no new restore point", label=label)
+                    )
+                return finish(
+                    RestoreResult(False, STATUS_ERROR, message or f"exit {code}", label=label)
+                )
+            if any(marker in text.lower() for marker in _DISABLED_MARKERS):
+                return finish(RestoreResult(False, STATUS_DISABLED, text.strip(), label=label))
+            return finish(
+                RestoreResult(False, STATUS_ERROR, text.strip() or f"exit {code}", label=label)
+            )
+
         try:
             before = {p.sequence for p in self.list_points()}
         except RestoreError as exc:
@@ -209,36 +248,94 @@ class RestorePointService:
         )
 
     @staticmethod
-    def _build_create_script(label: str, force: bool) -> str:
+    def _create_body(label: str, force: bool) -> str:
         safe = label.replace("'", "''")
         force_lit = "$true" if force else "$false"
         return (
-            "$ErrorActionPreference='Stop'\n"
+            "$msg=''; $code=1\n"
             f"$key=Join-Path 'HKLM:\\' '{RESTORE_KEY}'\n"
             "$had=$false; $old=$null\n"
             f"try {{ $old=(Get-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -ErrorAction Stop).{FREQUENCY_VALUE}; $had=$true }} catch {{}}\n"
             "try {\n"
             f"  if ({force_lit}) {{ New-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -PropertyType DWord -Value 0 -Force | Out-Null }}\n"
             f"  Checkpoint-Computer -Description '{safe}' -RestorePointType MODIFY_SETTINGS\n"
-            "  Write-Output 'OK'\n"
-            "  exit 0\n"
+            "  $msg='OK'; $code=0\n"
             "} catch {\n"
-            "  Write-Output $_.Exception.Message\n"
-            "  exit 1\n"
+            "  $msg=$_.Exception.Message; $code=1\n"
             "} finally {\n"
             f"  if ({force_lit}) {{ if ($had) {{ Set-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -Value $old -ErrorAction SilentlyContinue }} "
             f"else {{ Remove-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -ErrorAction SilentlyContinue }} }}\n"
-            "}"
+            "}\n"
         )
 
-    def _elevated_script(self, script: str) -> str:
+    @classmethod
+    def _build_create_script(cls, label: str, force: bool) -> str:
+        return f"{cls._create_body(label, force)}\nWrite-Output $msg\nexit $code\n"
+
+    def _build_combined_script(self, label: str, force: bool) -> str:
+        return (
+            "$ErrorActionPreference='Stop'\n"
+            "$before=@{}; $beforeOk=$true; $beforeErr=''\n"
+            "try { Get-ComputerRestorePoint | ForEach-Object { $before[[int]$_.SequenceNumber]=$true } } "
+            "catch { $beforeOk=$false; $beforeErr=$_.Exception.Message }\n"
+            f"{self._create_body(label, force)}\n"
+            "$after=@(); $afterOk=$true; $afterErr=''\n"
+            "try { $after=@(Get-ComputerRestorePoint) } catch { $afterOk=$false; $afterErr=$_.Exception.Message }\n"
+            "if (-not $beforeOk) { Write-Output ('PCO_RESTORE`t0`tverification failed: ' + $beforeErr); exit 1 }\n"
+            "if (-not $afterOk) { Write-Output ('PCO_RESTORE`t0`tverification failed: ' + $afterErr); exit 1 }\n"
+            "$new=@($after | Where-Object { -not $before.ContainsKey([int]$_.SequenceNumber) } | "
+            "ForEach-Object { [int]$_.SequenceNumber })\n"
+            "if ($new.Count -gt 0) {\n"
+            "  $seq=($new | Measure-Object -Maximum).Maximum\n"
+            "  $desc=($after | Where-Object { [int]$_.SequenceNumber -eq $seq } | "
+            "Select-Object -First 1 -ExpandProperty Description)\n"
+            "  Write-Output ('PCO_RESTORE`t' + $seq + '`t' + $desc)\n"
+            "  exit 0\n"
+            "}\n"
+            "Write-Output ('PCO_RESTORE`t0`t' + $msg)\n"
+            "exit $code\n"
+        )
+
+    @staticmethod
+    def _parse_combined_result(text: str) -> tuple[int | None, str] | None:
+        for line in text.splitlines():
+            if not line.startswith(_RESULT_TOKEN + "\t"):
+                continue
+            parts = line.split("\t", 2)
+            raw_seq = parts[1].strip() if len(parts) > 1 else "0"
+            message = parts[2].strip() if len(parts) > 2 else ""
+            try:
+                sequence = int(raw_seq) or None
+            except ValueError:
+                sequence = None
+            return sequence, message
+        return None
+
+
+    def _elevated_script(self, script: str, result_file: str | None = None) -> str:
         encoded = _b64(PS_UTF8_PREFIX + script)
         powershell = self._ps.replace("'", "''")
+        start = (
+            f"$p=Start-Process -FilePath '{powershell}' -Verb RunAs -Wait -WindowStyle Hidden "
+            f"-ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}') -PassThru"
+        )
+        if result_file is not None:
+            out_path = result_file.replace("'", "''")
+            err_path = str(Path(result_file).with_suffix(".err")).replace("'", "''")
+            return (
+                "$ErrorActionPreference='Stop'; "
+                "try { "
+                f"{start} -RedirectStandardOutput '{out_path}' -RedirectStandardError '{err_path}'; "
+                f"if (Test-Path -LiteralPath '{out_path}') {{ Get-Content -LiteralPath '{out_path}' -Raw -Encoding UTF8 }}; "
+                f"if (Test-Path -LiteralPath '{err_path}') {{ Get-Content -LiteralPath '{err_path}' -Raw -Encoding UTF8 }}; "
+                f"Remove-Item -LiteralPath '{out_path}','{err_path}' -ErrorAction SilentlyContinue; "
+                "exit $p.ExitCode "
+                f"}} catch {{ Write-Error $_.Exception.Message; exit {UAC_CANCELLED_CODE} }}"
+            )
         return (
             "$ErrorActionPreference='Stop'; "
             "try { "
-            f"$p=Start-Process -FilePath '{powershell}' -Verb RunAs -Wait -WindowStyle Hidden "
-            f"-ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}') -PassThru; "
+            f"{start}; "
             "exit $p.ExitCode "
             f"}} catch {{ Write-Error $_.Exception.Message; exit {UAC_CANCELLED_CODE} }}"
         )
@@ -252,10 +349,25 @@ class RestorePointService:
             )
             return code, out
 
-        code, out = self._run(
-            (self._ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", PS_UTF8_PREFIX + self._elevated_script(script)),
-            timeout,
-        )
+        result_path = Path(tempfile.gettempdir()) / f"pcopt_restore_{uuid.uuid4().hex}.out"
+        try:
+            code, out = self._run(
+                (
+                    self._ps,
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-Command",
+                    PS_UTF8_PREFIX + self._elevated_script(script, str(result_path)),
+                ),
+                timeout,
+            )
+        finally:
+            for path in (result_path, result_path.with_suffix(".err")):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
         # UAC cancel: the wrapper exits with 1223; the message check is only a
         # fallback for lost exit codes — match the precise Start-Process text,
         # not any word "cancel" (which could appear in unrelated output).
