@@ -1,6 +1,17 @@
 ﻿# Development Plan
 
 ## Status
+- Released in v2.3.6 — post-v2.3.5 reliability batch: `Snapshot.gpu` /
+  `Snapshot.live_gpus` skip stale NVIDIA GPUs (telemetry + history now match
+  alerts/health/temperature/dashboard); non-admin restore-point creation runs
+  the before/after `Get-ComputerRestorePoint` checks in one elevated PowerShell
+  (single UAC) with correct `.err` temp-file cleanup; startup folder removal
+  falls back to copy+unlink across volumes (EXDEV/WinError 17). Verification:
+  **1056 passed / 2 skipped in 187.48 s**; `ruff`, `mypy` (128 files),
+  `compileall`, `git diff --check` clean. Release: commits `55f6f08`+`8a1fa10`,
+  tag `v2.3.6`, CI Release run `46694494050` (`success`), local exe `2.3.6.0` /
+  portable / installer / src zip built and `app_run` silently upgraded
+  2.3.5.0→2.3.6.0; 24 `v2.3.6_*.png` screenshots refreshed.
 - Released in v2.3.5 — full 23-page visual audit in EN/UA at 100/125/150%
   fixed scaled wrapping/clipping: new `WrapLabel` grows to its wrapped content,
   launcher tiles/details/splitter and grid columns scale together (no horizontal
@@ -897,7 +908,7 @@
 - The reviewer could not run `pytest`/`ruff` because PySide6/Ruff were absent in
   their sandbox; locally the full suite is green: **1049 passed / 2 skipped**.
 
-## Post-v2.3.5 reliability batch (verified, pending release)
+## Post-v2.3.5 reliability batch (shipped in v2.3.6)
 
 - Stale-GPU consistency: `Snapshot.gpu` now returns the first non-stale GPU and a
   new `Snapshot.live_gpus` helper exists, so telemetry (`gaming/telemetry.py`)
@@ -915,9 +926,20 @@
 - Regression tests added: `test_snapshot_gpu_property_skips_stale_and_live_gpus_filters`,
   `test_resource_metrics_skips_stale_gpu`, `test_record_skips_stale_gpu` (plus the
   batch's restore/startup tests).
-- Verification: **1056 passed / 2 skipped in 190.44 s**; `ruff check .`,
-  `mypy app` (Success, 128 files), `git diff --check` clean (CRLF warnings only).
-  Not committed/bumped/built yet.
+- Verification: **1056 passed / 2 skipped in 187.48 s**; `ruff check .`,
+  `mypy app` (Success, 128 files), `compileall`, `git diff --check` clean
+  (CRLF warnings only).
+- Release v2.3.6: reliability commit `55f6f08`, release-bump commit `8a1fa10`,
+  tag `v2.3.6`, CI Release run `46694494050` = `success`;
+  [Release v2.3.6](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.3.6)
+  with installer (43,466,979 B) + portable (62,390,711 B).
+  Local artifacts: exe `2.3.6.0` (5,806,408 B, sha256 `a8e770ef3479664cd1316e61fc2364410a14909cfcdda1b07d21c94ec75eeb0c`),
+  portable `dist\PCOptimizer_PRO_2.3.6_portable.zip` (56,816,526 B, sha256 `6c7db902f373a118e79d571d9f83e1bca7f84cb24639f7b0b81805b2f7320f0d`),
+  installer `dist\installer\PCOptimizer_PRO_Setup_2.3.6.exe` (41,341,043 B, ProductVersion 2.3.6, sha256 `bf0d74f94e711d9ab485c949e430561ec51508285c0ac5a28a797ecf2ead6d2c`),
+  src zip `dist\PCOptimizer_PRO_src_v2.3.6.zip` (9,662,414 B, sha256 `eeaea9a034a94560c0955880a97fbfa4d62b531d97c7ab3b92b44ddda0ee1a01`).
+  Smoke: frozen exe logged `starting PCOptimizer PRO 2.3.6`; silent upgrade
+  `app_run` 2.3.5.0→2.3.6.0 (exit 0), Desktop shortcut targets `app_run`.
+  All 24 `docs/screenshots/v2.3.6_*.png` regenerated (23 pages + overlay, dark/non-blank).
 
 ## Next
 
