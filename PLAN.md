@@ -1,20 +1,24 @@
 ﻿# Development Plan
 
 ## Status
-- Source-only (uncommitted, version/exe/installer unchanged) — security &
-  integrity audit fix batch: CSV formula-injection neutralised in every report
-  writer (`csv_cell` in health/history/diagnostic/performance exports); update
-  checker now follows only HTTPS GitHub redirects and caps JSON responses at
-  2 MiB; installer downloader uses a unique per-attempt `.part` file and guards
-  Windows reserved device names; recovery clean-up re-validates kind/containment/
-  suffix/symlink before deleting; startup undo rejects journal entries that
-  point outside the known Run keys, the matching `StartupApproved` key, the
-  backup folder, or the Startup folders; Restart-as-admin quotes argv with
-  `subprocess.list2cmdline`. The system-change journal now writes an atomic
-  tail anchor (`system_changes.jsonl.tail`, count + last hash) so truncation is
-  detected instead of silently shortening the audit trail. Verification:
-  **1071 passed / 2 skipped in 163.45 s**; `ruff`, `mypy` (128 files),
-  `compileall`, `git diff --check` clean.
+- Released in v2.3.7 — security & integrity audit fix batch: CSV
+  formula-injection neutralised in every report writer (`csv_cell` in
+  health/history/diagnostic/performance exports); update checker now follows
+  only HTTPS GitHub redirects and caps JSON responses at 2 MiB; installer
+  downloader uses a unique per-attempt `.part` file and guards Windows reserved
+  device names; recovery clean-up re-validates kind/containment/suffix/symlink
+  before deleting; startup undo rejects journal entries that point outside the
+  known Run keys, the matching `StartupApproved` key, the backup folder, or the
+  Startup folders; Restart-as-admin quotes argv with `subprocess.list2cmdline`.
+  The system-change journal now writes an atomic tail anchor
+  (`system_changes.jsonl.tail`, count + last hash) so truncation is detected
+  instead of silently shortening the audit trail. Verification:
+  **1071 passed / 2 skipped in 184.13 s**; `ruff`, `mypy` (128 files),
+  `compileall`, `git diff --check` clean. Release: commits `5519f36`+`8471fd7`,
+  tag `v2.3.7`, GitHub Release v2.3.7 (CI-built installer + portable) published;
+  local exe `2.3.7.0` / portable / installer / src zip rebuilt, smoke-tested,
+  and `app_run` silently upgraded 2.3.6.0→2.3.7.0; 24 `v2.3.7_*.png`
+  screenshots refreshed.
 - Released in v2.3.6 — post-v2.3.5 reliability batch: `Snapshot.gpu` /
   `Snapshot.live_gpus` skip stale NVIDIA GPUs (telemetry + history now match
   alerts/health/temperature/dashboard); non-admin restore-point creation runs
@@ -1323,7 +1327,7 @@
   `PCOptimizer_PRO_2.3.4_portable.zip` (62,360,656 B, sha256
   `1e542312c271a38bef0290d662522d050e684799e356a19aba85fa1edc241b92`).
 
-## Post-v2.3.6 security & integrity batch (source-only, not committed)
+## Post-v2.3.6 security & integrity batch (shipped in v2.3.7)
 
 Audited and hardened the user-facing trust boundaries; all changes are
 defensive and covered by regression tests (1056 → **1071 passed / 2 skipped**).
@@ -1365,3 +1369,25 @@ has a 240 s child timeout that may leave an elevated child alive; an attacker wh
 can rewrite both the journal and its local tail anchor can still forge history;
 single-instance named pipe can be squatted/DoS'd; cleaner targets are already
 root/whitelist/junction guarded.
+
+### Release v2.3.7 (shipped)
+- Commits `5519f36` (`fix(security): harden exports, updates, recovery and
+  journal`) + `8471fd7` (`chore(release): bump version to 2.3.7 and refresh
+  screenshots`); tag `v2.3.7` pushed; GitHub Release v2.3.7 published via CI
+  with `PCOptimizer_PRO_Setup_2.3.7.exe` (43,475,385 B) and
+  `PCOptimizer_PRO_2.3.7_portable.zip` (62,395,225 B).
+- Local artifacts rebuilt from `HEAD` after re-verifying the suite
+  (**1071 passed / 2 skipped in 184.13 s**; `ruff`, `mypy` 128 files,
+  `compileall`, `git diff --check` clean):
+  exe `2.3.7.0` (5,812,457 B, sha256
+  `76c412fe63548303916e31270f21c2a5a897e3c062be16dd7a330ac3dd6b02dd`);
+  portable `dist\PCOptimizer_PRO_2.3.7_portable.zip` (58,401,429 B, sha256
+  `8957ba841fdf6e0a1b991245e6ddd37201f7af393f4c1df5da3537a50a13db59`);
+  installer `dist\installer\PCOptimizer_PRO_Setup_2.3.7.exe` (41,342,043 B,
+  ProductVersion 2.3.7, sha256
+  `1e68758c4e28c8fa795ef6be1f5f66c5a067fbd8de55bc5f467ab65c2e079824`);
+  src zip `dist\PCOptimizer_PRO_src_v2.3.7.zip` (9,585,120 B, sha256
+  `1545c526694038f9cdf443351ac5bb92bb5f5aa48529c3aff27acefd6058536b`).
+- Smoke: frozen exe + installed exe logged `starting PCOptimizer PRO 2.3.7`
+  (alive), silent upgrade of `app_run` 2.3.6.0→2.3.7.0 (`installer_exit=0`),
+  Desktop shortcut still targets `app_run`. Stale 2.3.6 zip/installer removed.
