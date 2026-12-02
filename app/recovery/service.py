@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -9,6 +10,16 @@ from app.changes import ChangeJournal
 from app.settings.service import data_root
 
 _STALE_S = 3600.0
+
+
+def _within(path: Path, root: Path) -> bool:
+    """True when *path* is *root* itself or one of its descendants."""
+    try:
+        target = os.path.normcase(os.path.abspath(path))
+        base = os.path.normcase(os.path.abspath(root))
+        return os.path.commonpath([target, base]) == base
+    except ValueError:
+        return False
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +100,14 @@ class RecoveryService:
             if not issue.cleanable:
                 continue
             path = Path(issue.path)
+            # Never trust a report object blindly: only ever delete a real
+            # ``*.tmp`` / ``*.part`` file that still lives inside the data root.
+            if issue.kind != "temp" or not _within(path, self._root):
+                errors.append(f"{issue.path}: refusing to delete outside the data folder")
+                continue
+            if not path.name.endswith((".tmp", ".part")) or path.is_symlink():
+                errors.append(f"{issue.path}: refusing to delete a non-temporary file")
+                continue
             try:
                 stat = path.stat()
             except FileNotFoundError:

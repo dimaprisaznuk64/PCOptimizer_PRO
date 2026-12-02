@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import http.client
 
+import pytest
+
 from app.update import (
     NOTES_LIMIT,
     RELEASES_PAGE,
@@ -371,6 +373,48 @@ def test_default_opener_rejects_cross_host_redirects() -> None:
         assert "untrusted" in str(e)
     else:
         raise AssertionError("cross-host redirect was accepted")
+
+
+def test_json_reader_rejects_oversized_payload(monkeypatch) -> None:
+    from app.update import service as update_service
+
+    monkeypatch.setattr(update_service, "_MAX_JSON_BYTES", 16)
+
+    class Small:
+        def read(self, _n: int = -1) -> bytes:
+            return b'{"ok": 1}'
+
+    assert update_service._read_json_response(Small()) == {"ok": 1}
+
+    class Big:
+        def read(self, _n: int = -1) -> bytes:
+            return b'{"x": "' + b"a" * 64 + b'"}'
+
+    with pytest.raises(ValueError, match="large"):
+        update_service._read_json_response(Big())
+
+
+def test_json_fetch_rejects_offsite_redirects() -> None:
+    import urllib.request
+
+    from app.update.service import _SafeJsonRedirectHandler
+
+    handler = _SafeJsonRedirectHandler()
+    with pytest.raises(ValueError, match="untrusted host"):
+        handler.redirect_request(None, None, 302, "Found", {}, "https://evil.test/x")
+    with pytest.raises(ValueError, match="untrusted host"):
+        handler.redirect_request(None, None, 302, "Found", {}, "http://api.github.com/x")
+
+    request = urllib.request.Request("https://api.github.com/repos/a/b/releases/latest")
+    followed = handler.redirect_request(
+        request, None, 302, "Found", {}, "https://api.github.com/repos/a/b"
+    )
+    assert followed.full_url == "https://api.github.com/repos/a/b"
+
+
+def test_installer_path_avoids_windows_reserved_names(tmp_path) -> None:
+    assert installer_path(UpdateInfo("1.6.5", asset_name="CON.exe"), tmp_path).name == "download_CON.exe"
+    assert installer_path(UpdateInfo("1.6.5", asset_name="lpt1.exe"), tmp_path).name == "download_lpt1.exe"
 
 
 def test_download_installer_requires_an_asset(tmp_path) -> None:

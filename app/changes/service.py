@@ -134,6 +134,30 @@ def checksum_path(path: str | Path) -> Path:
     return target.with_name(f"{target.name}.sha256")
 
 
+def tail_anchor_path(store: str | Path) -> Path:
+    target = Path(store)
+    return target.with_name(f"{target.name}.tail")
+
+
+def write_tail_anchor(store: str | Path, count: int, digest: str) -> None:
+    if count < 0 or not is_sha256(digest):
+        raise OSError("invalid journal tail anchor")
+    side = tail_anchor_path(store)
+    side.parent.mkdir(parents=True, exist_ok=True)
+    tmp = side.with_name(f".{side.name}.{os.getpid()}.tmp")
+    try:
+        with tmp.open("w", encoding="ascii") as fh:
+            fh.write(
+                json.dumps({"count": count, "hash": digest.casefold()}, sort_keys=True) + "\n"
+            )
+            fh.flush()
+            os.fsync(fh.fileno())
+        tmp.replace(side)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 def read_checksum(path: str | Path) -> str | None:
     try:
         value = checksum_path(path).read_text(encoding="ascii").strip().casefold()
@@ -235,6 +259,7 @@ class ChangeJournal:
                 fh.write(entry.to_json() + "\n")
                 fh.flush()
                 os.fsync(fh.fileno())
+            write_tail_anchor(self.store, len(entries) + 1, entry.hash)
             return entry
 
     def try_record(
@@ -294,22 +319,23 @@ class ChangeJournal:
     def clear(self) -> None:
         """Testing helper — the UI never exposes this for the audit trail."""
         with self._lock:
-            try:
-                self.store.unlink(missing_ok=True)
-            except OSError:
-                pass
+            for path in (self.store, tail_anchor_path(self.store)):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     def _load(self) -> tuple[list[ChangeEntry], tuple[str, ...]]:
+        entries: list[ChangeEntry] = []
+        errors: list[str] = []
         try:
             lines = self.store.read_text(encoding="utf-8").splitlines()
         except FileNotFoundError:
-            return [], ()
+            lines = []
         except UnicodeDecodeError as exc:
             return [], (f"journal is not valid UTF-8: {exc}",)
         except OSError as exc:
             return [], (f"cannot read journal: {exc}",)
-        entries: list[ChangeEntry] = []
-        errors: list[str] = []
         prev = GENESIS_HASH
         for number, line in enumerate(lines, 1):
             if not line.strip():
@@ -325,4 +351,36 @@ class ChangeJournal:
                 errors.append(f"line {number}: checksum mismatch")
             prev = entry.hash
             entries.append(entry)
+        errors.extend(self._tail_errors(entries))
         return entries, tuple(errors)
+
+    def _tail_errors(self, entries: list[ChangeEntry]) -> list[str]:
+        anchor = tail_anchor_path(self.store)
+        if not anchor.exists():
+            return []
+        try:
+            data = json.loads(anchor.read_text(encoding="ascii"))
+            if not isinstance(data, dict):
+                raise ValueError
+            count = data["count"]
+            digest = str(data["hash"]).casefold()
+            if (
+                isinstance(count, bool)
+                or not isinstance(count, int)
+                or count < 0
+                or not is_sha256(digest)
+            ):
+                raise ValueError
+        except (
+            OSError,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+            KeyError,
+            TypeError,
+            ValueError,
+        ):
+            return ["tail anchor is invalid"]
+        expected_hash = entries[-1].hash if entries else GENESIS_HASH
+        if count != len(entries) or not hmac.compare_digest(digest, expected_hash.casefold()):
+            return ["tail anchor mismatch (possible truncation)"]
+        return []

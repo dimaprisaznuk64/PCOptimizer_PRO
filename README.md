@@ -297,7 +297,7 @@ main.py
 
 - **Python 3.13** + **PySide6** (Qt 6; 18 вбудованих тем, тема за замовчуванням — Titanium, вбудовані шрифти Geist / Geist Mono, масштаб інтерфейсу 100–150% із миттєвим застосуванням)
 - **psutil** — CPU/RAM/диски/мережа, **nvidia-ml-py** (NVML) — GPU, **WMI** — температури, **pywin32** — COM/Task Scheduler/кошик, **pythonnet** + LibreHardwareMonitorLib — додаткові апаратні температури
-- **pytest** — 1056 тестів
+- **pytest** — 1071 тест
 - **Візуальний аудит** — 23 сторінки × EN/UA × 100/125/150%; після фіксів 0 реальних обрізань
 - **PyInstaller** — збірка .exe, **Inno Setup** — інсталятор
 

@@ -51,6 +51,33 @@ def timestamp_name(prefix: str, fmt: str, *, now: float | None = None) -> str:
     return f"{prefix}_{stamp}.{fmt}"
 
 
+_CSV_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_cell(value: object) -> object:
+    """Neutralise spreadsheet formula injection in exported CSV cells.
+
+    Excel and LibreOffice evaluate a cell as a formula when it starts with
+    ``=``, ``+``, ``-`` or ``@`` (or a control character), even when the CSV
+    field is quoted. Preview/event text is attacker-influenced, so such cells
+    get a leading apostrophe that spreadsheets treat as "text, not formula".
+    Plain numbers (including negatives such as ``-12.5``) are left untouched.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, (int, float)):
+        return value
+    text = str(value)
+    if text[:1] in _CSV_FORMULA_STARTS:
+        try:
+            float(text)
+        except ValueError:
+            return "'" + text
+    return text
+
+
 # ---------- health ----------
 
 
@@ -95,7 +122,10 @@ def health_to_csv(
         category, title, detail = localize(finding) if localize else (
             finding.category, finding.title, finding.detail
         )
-        writer.writerow([category, finding.severity, title, detail, "yes" if finding.fixable else "no"])
+        writer.writerow(
+            [csv_cell(category), csv_cell(finding.severity), csv_cell(title),
+             csv_cell(detail), "yes" if finding.fixable else "no"]
+        )
     return buf.getvalue()
 
 
@@ -153,11 +183,11 @@ def history_to_csv(
     for entry in entries:
         delta = None if entry.baseline or delta_of is None else delta_of(entry)
         writer.writerow([
-            entry.when.replace("T", " "),
-            localize(entry.metric) if localize else entry.metric,
-            f"{entry.value:.4g}",
-            entry.unit,
-            entry.detail,
+            csv_cell(entry.when.replace("T", " ")),
+            csv_cell(localize(entry.metric) if localize else entry.metric),
+            csv_cell(f"{entry.value:.4g}"),
+            csv_cell(entry.unit),
+            csv_cell(entry.detail),
             "yes" if entry.baseline else "no",
             "" if delta is None else f"{delta:+.1f}",
         ])
@@ -252,7 +282,9 @@ def diagnostic_to_csv(
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(header or DIAGNOSTIC_CSV_HEADER)
-    writer.writerows(_diagnostic_rows(diagnostic_record(report)))
+    writer.writerows(
+        [csv_cell(cell) for cell in row] for row in _diagnostic_rows(diagnostic_record(report))
+    )
     return buf.getvalue()
 
 

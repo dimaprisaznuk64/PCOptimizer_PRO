@@ -750,3 +750,115 @@ def test_task_items_partial_collection_reports_error(tmp_path, monkeypatch) -> N
     items, errors = service.list_items()
     assert {i.name for i in items} == {"GoodTask"}
     assert any("Task Scheduler" in e for e in errors)
+
+
+# ---------- undo entry validation ----------
+
+
+def _registry_undo_entry(**overrides) -> dict:
+    entry = {
+        "action": "registry",
+        "ts": 1.0,
+        "hive": "HKCU",
+        "key_path": RUN_KEY,
+        "name": "Evil",
+        "type": 1,
+        "data": r"C:\evil.exe",
+        "data_hex": None,
+        "approved_hive": "HKCU",
+        "approved_key": APPROVED_RUN,
+        "approved_name": "Evil",
+        "approved_data": None,
+        "description": "evil entry",
+    }
+    entry.update(overrides)
+    return entry
+
+
+def test_undo_rejects_registry_entry_outside_run_sources(tmp_path) -> None:
+    service = FakeRegistryService(tmp_path)
+    service._append_history(
+        _registry_undo_entry(
+            key_path=r"Software\Microsoft\Windows\CurrentVersion\RunOnce"
+        )
+    )
+
+    with pytest.raises(StartupError, match="unexpected registry key"):
+        service.undo_last()
+
+    assert ("HKCU", RUN_KEY, "Evil") not in service.reg
+    history = service.backup_dir / "history.jsonl"
+    assert not history.read_text(encoding="utf-8").strip()
+
+
+def test_undo_rejects_registry_entry_with_foreign_approved_key(tmp_path) -> None:
+    service = FakeRegistryService(tmp_path)
+    service._append_history(
+        _registry_undo_entry(
+            approved_key=r"Software\Microsoft\Windows\CurrentVersion\Explorer"
+            r"\StartupApproved\StartupFolder"
+        )
+    )
+
+    with pytest.raises(StartupError, match="unexpected enabled-state key"):
+        service.undo_last()
+
+    assert ("HKCU", RUN_KEY, "Evil") not in service.reg
+
+
+def test_undo_rejects_folder_entry_stored_outside_backup(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("app.startup.service._resolve_lnk", lambda p: p)
+    service, startup = _make_folder_service(tmp_path)
+    outside = tmp_path / "outside.lnk"
+    outside.write_bytes(b"payload")
+    original = startup / "helper.lnk"
+    service._append_history(
+        {
+            "action": "folder",
+            "ts": 1.0,
+            "original": str(original),
+            "stored": str(outside),
+            "approved_hive": "HKCU",
+            "approved_key": r"Software\Microsoft\Windows\CurrentVersion\Explorer"
+            r"\StartupApproved\StartupFolder",
+            "approved_name": "helper.lnk",
+            "approved_data": None,
+            "description": "shortcut",
+        }
+    )
+
+    with pytest.raises(StartupError, match="outside the backup folder"):
+        service.undo_last()
+
+    assert outside.exists()
+    assert original.exists()
+
+
+def test_undo_rejects_folder_entry_original_outside_startup(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("app.startup.service._resolve_lnk", lambda p: p)
+    service, _startup = _make_folder_service(tmp_path)
+    removed = service.backup_dir / "removed"
+    removed.mkdir(parents=True)
+    stored = removed / "stolen.lnk"
+    stored.write_bytes(b"payload")
+    original = tmp_path / "outside-target.lnk"
+    service._append_history(
+        {
+            "action": "folder",
+            "ts": 1.0,
+            "original": str(original),
+            "stored": str(stored),
+            "approved_hive": "HKCU",
+            "approved_key": r"Software\Microsoft\Windows\CurrentVersion\Explorer"
+            r"\StartupApproved\StartupFolder",
+            "approved_name": "stolen.lnk",
+            "approved_data": None,
+            "description": "shortcut",
+        }
+    )
+
+    with pytest.raises(StartupError, match="outside the Startup folders"):
+        service.undo_last()
+
+    assert stored.exists()
+    assert not original.exists()

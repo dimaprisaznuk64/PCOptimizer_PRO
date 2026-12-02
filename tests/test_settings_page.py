@@ -327,6 +327,28 @@ def test_restart_admin_failure_keeps_app_running(qapp, tmp_path, monkeypatch) ->
     assert quits == []
 
 
+def test_restart_admin_quotes_process_arguments(qapp, tmp_path, monkeypatch) -> None:
+    import subprocess
+    import sys
+
+    from PySide6.QtWidgets import QApplication
+
+    page = _page(qapp, tmp_path)
+    captured: dict[str, str] = {}
+    monkeypatch.setattr(
+        page,
+        "_shell_execute_admin",
+        lambda exe, args: captured.update(args=args) or 42,
+    )
+    monkeypatch.setattr(QApplication, "quit", lambda: None)
+    argv = ["main.py", "C:\\Program Files\\PCOptimizer_PRO", 'say "hi"']
+    monkeypatch.setattr(sys, "argv", argv)
+
+    page.restart_as_admin()
+
+    assert captured["args"] == subprocess.list2cmdline(argv)
+
+
 def test_restart_admin_success_quits(qapp, tmp_path, monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 

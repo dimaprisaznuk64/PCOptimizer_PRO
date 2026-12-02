@@ -5,6 +5,7 @@ import hmac
 import re
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,11 @@ MAX_INSTALLER_BYTES = 250 * 1024 * 1024
 MIN_INSTALLER_BYTES = 1024 * 1024
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 _ALLOWED_HOSTS = {"github.com", "www.github.com", "objects.githubusercontent.com"}
+_RESERVED_NAMES = {
+    "con", "prn", "aux", "nul",
+    *(f"com{i}" for i in range(1, 10)),
+    *(f"lpt{i}" for i in range(1, 10)),
+}
 
 
 class UpdateDownloadError(RuntimeError):
@@ -47,6 +53,8 @@ def installer_path(info: UpdateInfo, directory: str | Path | None = None) -> Pat
     name = _SAFE_NAME.sub("_", Path(info.asset_name).name).strip("._")
     if not name.lower().endswith(".exe"):
         name = f"PCOptimizer_PRO_Setup_{info.latest or 'latest'}.exe"
+    if name.split(".", 1)[0].lower() in _RESERVED_NAMES:
+        name = f"download_{name}"
     root = Path(directory) if directory is not None else data_root() / "updates"
     return root / name
 
@@ -72,7 +80,9 @@ def download_installer(
         )
 
     target = installer_path(info, directory)
-    temp = target.with_name(target.name + ".part")
+    # Unique per attempt so two concurrent downloads can never share/truncate
+    # the same partial file; the ``.part`` suffix keeps crash clean-up simple.
+    temp = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
     target.parent.mkdir(parents=True, exist_ok=True)
     open_url = opener or urllib.request.build_opener(_SafeRedirectHandler()).open
     written = 0

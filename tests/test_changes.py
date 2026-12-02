@@ -12,6 +12,7 @@ from app.changes import (
     ChangeJournalError,
     checksum_path,
     file_sha256,
+    tail_anchor_path,
     verify_checksum,
     write_checksum,
 )
@@ -60,12 +61,61 @@ def test_integrity_detects_hash_chain_break_and_tampering(tmp_path) -> None:
     assert any("checksum mismatch" in error for error in integrity.errors)
 
 
+def test_integrity_detects_tail_truncation(tmp_path) -> None:
+    store = tmp_path / "system_changes.jsonl"
+    journal = ChangeJournal(store=store)
+    journal.record(operation="optimizer.apply")
+    journal.record(operation="startup.remove")
+
+    anchor = tail_anchor_path(store)
+    assert json.loads(anchor.read_text(encoding="ascii"))["count"] == 2
+
+    data = json.loads(anchor.read_text(encoding="ascii"))
+    data["count"] = 1
+    data["hash"] = journal.entries()[-1].hash
+    anchor.write_text(json.dumps(data), encoding="ascii")
+
+    integrity = journal.integrity()
+    assert integrity.ok is False
+    assert any("tail anchor mismatch" in error for error in integrity.errors)
+    with pytest.raises(ChangeJournalError):
+        journal.record(operation="cleaner.clean")
+
+
+def test_legacy_journal_without_tail_is_accepted_and_upgraded(tmp_path) -> None:
+    store = tmp_path / "system_changes.jsonl"
+    journal = ChangeJournal(store=store)
+    journal.record(operation="optimizer.apply")
+    anchor = tail_anchor_path(store)
+    anchor.unlink()
+
+    assert journal.integrity().ok is True
+    journal.record(operation="cleaner.clean")
+    data = json.loads(anchor.read_text(encoding="ascii"))
+    assert data["count"] == 2
+    assert data["hash"] == journal.entries()[0].hash
+    assert journal.integrity().ok is True
+
+
+def test_invalid_tail_anchor_is_reported(tmp_path) -> None:
+    store = tmp_path / "system_changes.jsonl"
+    journal = ChangeJournal(store=store)
+    journal.record(operation="optimizer.apply")
+    tail_anchor_path(store).write_text("not-json\n", encoding="ascii")
+
+    integrity = journal.integrity()
+    assert integrity.ok is False
+    assert any("tail anchor is invalid" in error for error in integrity.errors)
+
+
 def test_clear_removes_entries(tmp_path) -> None:
-    journal = ChangeJournal(store=tmp_path / "system_changes.jsonl")
+    store = tmp_path / "system_changes.jsonl"
+    journal = ChangeJournal(store=store)
     journal.record(operation="optimizer.apply")
     journal.clear()
     assert journal.entries() == []
     assert journal.integrity().entries == 0
+    assert not tail_anchor_path(store).exists()
 
 
 def test_integrity_reports_invalid_utf8_without_raising(tmp_path) -> None:

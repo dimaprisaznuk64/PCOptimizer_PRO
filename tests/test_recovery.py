@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.changes import ChangeJournal
-from app.recovery import CrashTracker, RecoveryService
+from app.recovery import CrashTracker, RecoveryIssue, RecoveryReport, RecoveryService
 
 
 def test_scan_reports_stale_temp_and_quarantine(tmp_path: Path) -> None:
@@ -85,6 +85,44 @@ def test_clean_stale_skips_file_touched_after_scan(tmp_path: Path) -> None:
     assert removed == 0
     assert errors == ()
     assert stale.exists()
+
+
+def test_clean_stale_refuses_issue_pointing_outside_root(tmp_path: Path) -> None:
+    now = time.time()
+    root = tmp_path / "root"
+    root.mkdir()
+    outside = tmp_path / "outside.tmp"
+    outside.write_text("{}", encoding="utf-8")
+    os.utime(outside, (now - 7200, now - 7200))
+    report = RecoveryReport((RecoveryIssue("temp", str(outside), "outside.tmp", cleanable=True),))
+
+    removed, errors = RecoveryService(root=root, now=lambda: now).clean_stale(report)
+
+    assert removed == 0
+    assert outside.exists()
+    assert errors and "outside the data folder" in errors[0]
+
+
+def test_clean_stale_refuses_non_temporary_or_non_temp_kinds(tmp_path: Path) -> None:
+    now = time.time()
+    txt = tmp_path / "notes.txt"
+    txt.write_text("keep", encoding="utf-8")
+    os.utime(txt, (now - 7200, now - 7200))
+    service = RecoveryService(root=tmp_path, now=lambda: now)
+    report = RecoveryReport(
+        (
+            RecoveryIssue("temp", str(txt), "notes.txt", cleanable=True),
+            RecoveryIssue("quarantine", str(tmp_path / "x.tmp"), "x.tmp", cleanable=True),
+        )
+    )
+    (tmp_path / "x.tmp").write_text("{}", encoding="utf-8")
+
+    removed, errors = service.clean_stale(report)
+
+    assert removed == 0
+    assert txt.exists()
+    assert (tmp_path / "x.tmp").exists()
+    assert len(errors) == 2
 
 
 def _marker(tmp_path: Path, *, pid: int = 4242, heartbeat: float = 100.0) -> Path:

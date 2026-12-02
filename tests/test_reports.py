@@ -104,6 +104,45 @@ def test_history_export_json_and_csv(tmp_path) -> None:
     assert "cpu_single_tr" in csv_text
 
 
+def test_csv_cell_neutralises_spreadsheet_formulas() -> None:
+    from app.reports.service import csv_cell
+
+    assert csv_cell("=1+1") == "'=1+1"
+    assert csv_cell("+SUM(A1)") == "'+SUM(A1)"
+    assert csv_cell("-cmd") == "'-cmd"
+    assert csv_cell("@user") == "'@user"
+    assert csv_cell("\tx") == "'\tx"
+    assert csv_cell("\rx") == "'\rx"
+    assert csv_cell("-12.5") == "-12.5"
+    assert csv_cell(+1.5) == 1.5
+    assert csv_cell(5) == 5
+    assert csv_cell(True) == "yes"
+    assert csv_cell("plain") == "plain"
+
+
+def test_csv_export_escapes_formula_like_values() -> None:
+    import csv
+    import io
+
+    report = HealthReport(
+        score=1,
+        grade="F",
+        findings=(
+            Finding("junk", "Cleanup", "warning", '=HYPERLINK("http://x")', "+calc|'!A0", fixable=False),
+        ),
+        generated=0.0,
+    )
+    rows = list(csv.reader(io.StringIO(health_to_csv(report))))
+    assert rows[1][2] == '\'=HYPERLINK("http://x")'
+    assert rows[1][3] == "'+calc|'!A0"
+
+    entry = HistoryEntry("2026-10-17T12:00:00", "@metric", 1.0, "-unit", "=1+1", baseline=False)
+    rows = list(csv.reader(io.StringIO(history_to_csv([entry]))))
+    assert rows[1][1] == "'@metric"
+    assert rows[1][3] == "'-unit"
+    assert rows[1][4] == "'=1+1"
+
+
 def test_html_reports_escape_values() -> None:
     report = HealthReport(
         score=50,

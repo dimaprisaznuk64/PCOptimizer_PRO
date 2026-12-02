@@ -14,6 +14,7 @@ from app.history.service import PerformanceHistory
 
 from .service import (
     ReportError,
+    csv_cell,
     diagnostic_to_csv,
     diagnostic_to_json,
     format_for_path,
@@ -137,9 +138,9 @@ def _write_performance_history(
                 "exported": generated,
                 "count": len(samples),
                 "samples": [
-                sample.to_dict() if hasattr(sample, "to_dict") else dict(sample)  # type: ignore[call-overload]
-                for sample in samples
-            ],
+                    sample.to_dict() if hasattr(sample, "to_dict") else dict(sample)  # type: ignore[call-overload]
+                    for sample in samples
+                ],
             },
             ensure_ascii=False,
             indent=2,
@@ -167,7 +168,7 @@ def _write_performance_history(
             top = getattr(sample, "top_processes", ()) or ()
             writer.writerow(
                 (
-                    _iso(float(ts)),
+                    csv_cell(_iso(float(ts))),
                     _number(getattr(sample, "cpu", None)),
                     _number(getattr(sample, "ram", None)),
                     _number(getattr(sample, "gpu", None)),
@@ -177,7 +178,7 @@ def _write_performance_history(
                     _number(getattr(sample, "gpu_hotspot", None)),
                     _number(getattr(sample, "gpu_power", None)),
                     _number(getattr(sample, "commit_percent", None)),
-                    "; ".join(f"{name} {mb:.0f}MB" for name, mb in top),
+                    csv_cell("; ".join(f"{name} {mb:.0f}MB" for name, mb in top)),
                 )
             )
         text = buf.getvalue()

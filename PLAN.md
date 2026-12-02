@@ -1,6 +1,20 @@
 ﻿# Development Plan
 
 ## Status
+- Source-only (uncommitted, version/exe/installer unchanged) — security &
+  integrity audit fix batch: CSV formula-injection neutralised in every report
+  writer (`csv_cell` in health/history/diagnostic/performance exports); update
+  checker now follows only HTTPS GitHub redirects and caps JSON responses at
+  2 MiB; installer downloader uses a unique per-attempt `.part` file and guards
+  Windows reserved device names; recovery clean-up re-validates kind/containment/
+  suffix/symlink before deleting; startup undo rejects journal entries that
+  point outside the known Run keys, the matching `StartupApproved` key, the
+  backup folder, or the Startup folders; Restart-as-admin quotes argv with
+  `subprocess.list2cmdline`. The system-change journal now writes an atomic
+  tail anchor (`system_changes.jsonl.tail`, count + last hash) so truncation is
+  detected instead of silently shortening the audit trail. Verification:
+  **1071 passed / 2 skipped in 163.45 s**; `ruff`, `mypy` (128 files),
+  `compileall`, `git diff --check` clean.
 - Released in v2.3.6 — post-v2.3.5 reliability batch: `Snapshot.gpu` /
   `Snapshot.live_gpus` skip stale NVIDIA GPUs (telemetry + history now match
   alerts/health/temperature/dashboard); non-admin restore-point creation runs
@@ -1308,3 +1322,46 @@
   `2e3a3b8268f7cc9565e18446d7cd89d1e21e43dd6879f90f36e95357585ff2a6`) and
   `PCOptimizer_PRO_2.3.4_portable.zip` (62,360,656 B, sha256
   `1e542312c271a38bef0290d662522d050e684799e356a19aba85fa1edc241b92`).
+
+## Post-v2.3.6 security & integrity batch (source-only, not committed)
+
+Audited and hardened the user-facing trust boundaries; all changes are
+defensive and covered by regression tests (1056 → **1071 passed / 2 skipped**).
+
+- **CSV formula injection** — `app/reports/service.py` gained `csv_cell()`
+  (bool → `yes`/`no`, numbers untouched, text starting with `= + - @ \t \r`
+  that is not a plain number prefixed with `'`). Applied to health, history and
+  diagnostic CSV rows and to the performance-history CSV in
+  `app/reports/center.py` (including the joined top-process string).
+- **Update check hardening** — `app/update/service.py`: `_SafeJsonRedirectHandler`
+  refuses redirects that leave `https://api.github.com` / `https://github.com`,
+  `_read_json_response()` caps the body at `_MAX_JSON_BYTES` (2 MiB) before
+  `json.loads`, so a hijacked/misbehaving endpoint cannot stream unbounded data.
+- **Installer download** — `app/update/download.py`: the partial file is now
+  `PCOptimizer_PRO_Setup_x.y.z.exe.<uuid>.part` (concurrent attempts can never
+  share/truncate the same file; `.part` suffix keeps crash clean-up simple), and
+  `installer_path()` prefixes Windows reserved device names (`CON`, `PRN`,
+  `AUX`, `NUL`, `COM1-9`, `LPT1-9`).
+- **Recovery** — `app/recovery/service.py::clean_stale()` re-validates each issue
+  (`kind == "temp"`, path inside the data root, `.tmp`/`.part` suffix, not a
+  symlink) and records an error instead of deleting anything unexpected.
+- **Startup undo** — `app/startup/service.py::_undo_last()` validates legacy
+  (sidecar-less) journal entries: registry `hive`/`key_path` must match the
+  service's `run_sources`, `approved_hive`/`approved_key` must match
+  `StartupApproved\Run`, folder `stored` must live in `backup_dir`, `original`
+  must live in a Startup folder, and `type`/`data_hex` must parse. A rejected
+  entry is dropped (older entries stay available) and `StartupError` raised.
+- **Restart as admin** — `app/ui/settings.py`: non-frozen relaunch args use
+  `subprocess.list2cmdline(sys.argv)` so paths with spaces/quotes survive.
+- **Journal tail anchor** — `app/changes/service.py` now writes
+  `system_changes.jsonl.tail` (atomic `{count, hash}` anchor) after every append,
+  removes it on `clear()`, and reports a mismatch as
+  `tail anchor mismatch (possible truncation)`. Legacy journals without the
+  anchor are accepted and upgraded on the next write, keeping existing installs
+  usable.
+
+Explicitly accepted (documented, not changed): restore-point `Checkpoint-Computer`
+has a 240 s child timeout that may leave an elevated child alive; an attacker who
+can rewrite both the journal and its local tail anchor can still forge history;
+single-instance named pipe can be squatted/DoS'd; cleaner targets are already
+root/whitelist/junction guarded.

@@ -30,6 +30,21 @@ RUN_SOURCES: tuple[tuple[str, str, str], ...] = (
     ("HKLM", r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Run", "HKLM Run (32-bit)"),
 )
 
+
+def _norm_reg_key(path: str) -> str:
+    return path.replace("/", "\\").strip("\\").casefold()
+
+
+def _within(path: Path, root: Path) -> bool:
+    """True when *path* is *root* itself or one of its descendants."""
+    try:
+        target = os.path.normcase(os.path.abspath(path))
+        base = os.path.normcase(os.path.abspath(root))
+        return os.path.commonpath([target, base]) == base
+    except ValueError:
+        return False
+
+
 HIGH_KEYWORDS = (
     "update",
     "updater",
@@ -474,6 +489,14 @@ class StartupService:
             self._write_history_lines(lines[:-1])
             raise StartupError(f"last undo entry is corrupt: {e}; older entries remain available") from e
 
+        problem = self._undo_problem(entry)
+        if problem is not None:
+            # The journal is checksum-protected, but a legacy journal without a
+            # sidecar must not be able to steer the undo at an arbitrary key or
+            # file. Drop the rejected entry and keep older ones available.
+            self._write_history_lines(lines[:-1])
+            raise StartupError(f"{problem}; entry skipped, older entries remain available")
+
         action = entry.get("action")
         if action == "registry":
             data: object = str(entry.get("data")) if entry.get("data") is not None else ""
@@ -502,6 +525,81 @@ class StartupService:
         self._restore_approved(entry)
         self._write_history_lines(lines[:-1])
         return str(entry.get("description", "restored"))
+
+    def _undo_problem(self, entry: dict) -> str | None:
+        """Return a reason when an undo entry points somewhere we never write."""
+        action = entry.get("action")
+        if action == "registry":
+            return self._registry_undo_problem(entry)
+        if action == "folder":
+            return self._folder_undo_problem(entry)
+        return None
+
+    def _registry_undo_problem(self, entry: dict) -> str | None:
+        hive = entry.get("hive")
+        key_path = entry.get("key_path")
+        name = entry.get("name")
+        if not isinstance(hive, str) or not hive:
+            return "journal entry is missing registry locators"
+        if not isinstance(key_path, str) or not key_path:
+            return "journal entry is missing registry locators"
+        if not isinstance(name, str) or not name:
+            return "journal entry is missing registry locators"
+        allowed = {(h.casefold(), _norm_reg_key(k)) for h, k, _label in self.run_sources}
+        if (hive.casefold(), _norm_reg_key(key_path)) not in allowed:
+            return f"journal entry targets an unexpected registry key ({hive}\\{key_path})"
+        raw_type = entry.get("type")
+        if not isinstance(raw_type, (int, str)):
+            return "journal entry has an invalid registry type"
+        try:
+            int(raw_type)
+        except ValueError:
+            return "journal entry has an invalid registry type"
+        if entry.get("data_hex") is not None:
+            try:
+                bytes.fromhex(str(entry["data_hex"]))
+            except ValueError:
+                return "journal entry has invalid registry data"
+        elif not isinstance(entry.get("data"), (str, type(None))):
+            return "journal entry has invalid registry data"
+        return self._approved_undo_problem(
+            entry, expected_hive=str(hive), expected_key=APPROVED_RUN
+        )
+
+    def _folder_undo_problem(self, entry: dict) -> str | None:
+        stored = entry.get("stored")
+        original = entry.get("original")
+        if not isinstance(stored, str) or not stored or not isinstance(original, str) or not original:
+            return "journal entry is missing folder locators"
+        if not _within(Path(stored), self.backup_dir):
+            return "journal entry points outside the backup folder"
+        startup_roots = (Path(self.user_startup_dir), Path(self.common_startup_dir))
+        if not any(_within(Path(original), root) for root in startup_roots):
+            return "journal entry points outside the Startup folders"
+        return self._approved_undo_problem(
+            entry, expected_hive="HKCU", expected_key=APPROVED_FOLDER
+        )
+
+    def _approved_undo_problem(
+        self, entry: dict, *, expected_hive: str, expected_key: str
+    ) -> str | None:
+        approved_hive = entry.get("approved_hive")
+        approved_key = entry.get("approved_key")
+        approved_name = entry.get("approved_name")
+        if not (approved_hive or approved_key or approved_name):
+            return None
+        if not isinstance(approved_hive, str) or not approved_hive:
+            return "journal entry has incomplete enabled-state locators"
+        if not isinstance(approved_key, str) or not approved_key:
+            return "journal entry has incomplete enabled-state locators"
+        if not isinstance(approved_name, str) or not approved_name:
+            return "journal entry has incomplete enabled-state locators"
+        if (
+            approved_hive.casefold() != expected_hive.casefold()
+            or _norm_reg_key(approved_key) != _norm_reg_key(expected_key)
+        ):
+            return "journal entry targets an unexpected enabled-state key"
+        return None
 
     def _restore_approved(self, entry: dict) -> None:
         hive = entry.get("approved_hive")

@@ -12,8 +12,10 @@ from .service import (
     file_sha256,
     is_sha256,
     read_checksum,
+    tail_anchor_path,
     verify_checksum,
     write_checksum,
+    write_tail_anchor,
 )
 
 __all__ = [
@@ -28,6 +30,8 @@ __all__ = [
     "file_sha256",
     "is_sha256",
     "read_checksum",
+    "tail_anchor_path",
     "verify_checksum",
     "write_checksum",
+    "write_tail_anchor",
 ]

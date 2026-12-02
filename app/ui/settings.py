@@ -938,10 +938,11 @@ class SettingsPage(QWidget):
 
     def restart_as_admin(self) -> None:
         """Restart the app elevated (UAC prompt), so some operations need no extra prompts."""
+        import subprocess
         import sys
 
         exe = sys.executable
-        args = "" if getattr(sys, "frozen", False) else " ".join(f'"{a}"' for a in sys.argv)
+        args = "" if getattr(sys, "frozen", False) else subprocess.list2cmdline(sys.argv)
         try:
             result = self._shell_execute_admin(exe, args)
         except OSError as exc:

@@ -32,6 +32,8 @@ _ASSET_VERSION_RE = re.compile(r"(\d+(?:\.\d+)+)")
 Fetcher = Callable[[str, float], dict[str, object]]
 
 _GITHUB_PAGE_HOSTS = {"github.com", "www.github.com"}
+_API_HOSTS = {"api.github.com", "github.com"}
+_MAX_JSON_BYTES = 2 * 1024 * 1024
 
 
 def _is_github_page(url: object) -> bool:
@@ -63,6 +65,26 @@ class UpdateInfo:
     download_unavailable: str = ""
 
 
+class _SafeJsonRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only while they stay on GitHub's HTTPS hosts."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urllib.parse.urlparse(newurl)
+        if parsed.scheme != "https" or parsed.netloc.lower() not in _API_HOSTS:
+            raise ValueError(f"refusing redirect to untrusted host: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _read_json_response(response) -> dict[str, object]:
+    raw = response.read(_MAX_JSON_BYTES + 1)
+    if len(raw) > _MAX_JSON_BYTES:
+        raise ValueError("GitHub response is unexpectedly large")
+    payload = json.loads(raw.decode("utf-8", "replace"))
+    if not isinstance(payload, dict):
+        raise ValueError("unexpected GitHub response")
+    return payload
+
+
 def _fetch_json(url: str, timeout: float) -> dict[str, object]:
     request = urllib.request.Request(
         url,
@@ -71,11 +93,9 @@ def _fetch_json(url: str, timeout: float) -> dict[str, object]:
             "User-Agent": f"PCOptimizer_PRO/{__version__}",
         },
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        payload = json.loads(response.read().decode("utf-8", "replace"))
-    if not isinstance(payload, dict):
-        raise ValueError("unexpected GitHub response")
-    return payload
+    opener = urllib.request.build_opener(_SafeJsonRedirectHandler())
+    with opener.open(request, timeout=timeout) as response:
+        return _read_json_response(response)
 
 
 def _asset_sha256(asset: dict[str, object]) -> str:
