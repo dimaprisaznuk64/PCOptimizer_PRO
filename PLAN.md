@@ -1,6 +1,20 @@
 ﻿# Development Plan
 
 ## Status
+- One-click update install (source-only, not committed/released): new
+  `app/update/install.py` — `build_updater_script` / `launch_installer` write a
+  detached, hidden PowerShell helper (utf-8-sig BOM for 5.1) that waits for the
+  running PID, runs the SHA-256-verified installer with
+  `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, then relaunches the app;
+  installer must exist, be `.exe`, and live inside the trusted `updates/` dir.
+  `SettingsPage` gains an «Встановити й перезапустити» button that appears only
+  after a verified download, asks for confirmation via a monkeypatchable
+  `_ask_install_confirm`, calls `QApplication.quit()` after spawning, and shows
+  a manual-path message when running from source (`sys.frozen` false). New
+  EN/UA keys `set_install_*`. Tests: new `tests/test_update_install.py` (12) +
+  6 `tests/test_settings_page.py` tests → **1090 passed / 2 skipped in
+  253.67 s**; `ruff`, `mypy` (129 files), `compileall`, `git diff --check`
+  clean. Version/exe/installer unchanged; commit/release pending.
 - Released in v2.3.7 — security & integrity audit fix batch: CSV
   formula-injection neutralised in every report writer (`csv_cell` in
   health/history/diagnostic/performance exports); update checker now follows

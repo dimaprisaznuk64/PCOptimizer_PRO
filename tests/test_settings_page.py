@@ -498,3 +498,95 @@ def test_search_follows_live_language_switch(qapp, tmp_path) -> None:
     page.search_edit.setText("тема")
     assert page.theme_combo.isHidden() is False
     assert page.interval_combo.isHidden() is True
+
+
+def test_install_button_appears_after_download(qapp, tmp_path) -> None:
+    page = _page(qapp, tmp_path)
+    target = tmp_path / "setup.exe"
+    target.write_bytes(b"MZ")
+    assert page.install_button.isHidden() is True
+    page._on_download_done(str(target))
+    assert page.install_button.isHidden() is False
+
+
+def test_install_update_uses_manual_path_for_source_runs(qapp, tmp_path, monkeypatch) -> None:
+    import sys
+
+    page = _page(qapp, tmp_path)
+    target = tmp_path / "setup.exe"
+    target.write_bytes(b"MZ")
+    page._installer_path = target
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    page.install_update()
+    assert str(target) in page.update_status.text()
+    assert "manually" in page.update_status.text()
+
+
+def test_install_update_launches_and_quits_when_frozen(qapp, tmp_path, monkeypatch) -> None:
+    import sys
+
+    page = _page(qapp, tmp_path)
+    target = tmp_path / "setup.exe"
+    target.write_bytes(b"MZ")
+    page._installer_path = target
+    launched: dict[str, object] = {}
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(
+        "app.ui.settings.launch_installer",
+        lambda path, **kwargs: launched.update(path=path, kwargs=kwargs),
+    )
+    monkeypatch.setattr(
+        "PySide6.QtWidgets.QApplication.quit", staticmethod(lambda: launched.update(quit=True))
+    )
+    monkeypatch.setattr(page, "_ask_install_confirm", lambda: True)
+
+    page.install_update()
+
+    assert launched["path"] == target
+    assert launched["quit"] is True
+    assert "Installer started" in page.update_status.text()
+
+
+def test_install_update_does_nothing_without_confirmation(qapp, tmp_path, monkeypatch) -> None:
+    import sys
+
+    page = _page(qapp, tmp_path)
+    target = tmp_path / "setup.exe"
+    target.write_bytes(b"MZ")
+    page._installer_path = target
+    launched: list[object] = []
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(
+        "app.ui.settings.launch_installer", lambda *a, **k: launched.append(a)
+    )
+    monkeypatch.setattr(page, "_ask_install_confirm", lambda: False)
+
+    page.install_update()
+
+    assert launched == []
+
+
+def test_install_update_reports_launch_failure(qapp, tmp_path, monkeypatch) -> None:
+    import sys
+
+    from app.update import InstallError
+
+    page = _page(qapp, tmp_path)
+    target = tmp_path / "setup.exe"
+    target.write_bytes(b"MZ")
+    page._installer_path = target
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(page, "_ask_install_confirm", lambda: True)
+
+    def boom(*_args, **_kwargs):
+        raise InstallError("updater blocked")
+
+    monkeypatch.setattr("app.ui.settings.launch_installer", boom)
+    page.install_update()
+    assert "updater blocked" in page.update_status.text()
+
+
+def test_install_update_without_download_reports_missing_asset(qapp, tmp_path) -> None:
+    page = _page(qapp, tmp_path)
+    page.install_update()
+    assert page.update_status.text() == "No installer was published for this release"

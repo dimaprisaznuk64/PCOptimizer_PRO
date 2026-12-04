@@ -28,7 +28,13 @@ from app.i18n import I18nService, tr
 from app.logs import clear_logs, log_file, read_tail, setup_logging
 from app.monitor.profiles import DEFAULT_PROFILE, PROFILE_KEYS, profile_for
 from app.settings import SettingsError, SettingsService, data_root
-from app.update import RELEASES_PAGE, UpdateService, download_installer
+from app.update import (
+    RELEASES_PAGE,
+    InstallError,
+    UpdateService,
+    download_installer,
+    launch_installer,
+)
 
 from .combos import COMBO_HEIGHT, COMBO_WIDTH_WIDE, CompactCombo, tune_combo
 from .components import CardTitleLabel
@@ -92,6 +98,7 @@ class SettingsPage(QWidget):
         self._dynamic_visibility: dict[int, bool] = {}
         self._release_url = RELEASES_PAGE
         self.last_update = None
+        self._installer_path: Path | None = None
         self._update_status_key: str | None = None
         self._update_status_args: dict[str, object] = {}
 
@@ -241,6 +248,7 @@ class SettingsPage(QWidget):
         self.check_updates_button.setText(tr("set_check_updates"))
         self.release_button.setText(tr("set_open_release"))
         self.download_button.setText(tr("set_download_update"))
+        self.install_button.setText(tr("set_install_update"))
         self.open_logs_button.setText(tr("set_open_folder"))
         self.refresh_button.setText(tr("set_refresh_log"))
         self.clear_button.setText(tr("set_clear_log"))
@@ -470,6 +478,12 @@ class SettingsPage(QWidget):
         self.download_button.clicked.connect(self.download_update)
         self.download_button.setVisible(False)
         version_row.addWidget(self.download_button)
+        self.install_button = QPushButton(tr("set_install_update"))
+        self.install_button.setProperty("secondary", True)
+        self.install_button.setProperty("searchKeepVisibility", True)
+        self.install_button.clicked.connect(self.install_update)
+        self.install_button.setVisible(False)
+        version_row.addWidget(self.install_button)
         version_row.addStretch(1)
         self.check_updates_button = QPushButton(tr("set_check_updates"))
         self.check_updates_button.setProperty("secondary", True)
@@ -832,8 +846,10 @@ class SettingsPage(QWidget):
         from .tasks import Task
 
         self.last_update = None
+        self._installer_path = None
         self.release_button.setVisible(False)
         self.download_button.setVisible(False)
+        self.install_button.setVisible(False)
         self.update_status.setVisible(True)
         self._set_update_status("set_upd_checking")
         self.check_updates_button.setEnabled(False)
@@ -854,6 +870,7 @@ class SettingsPage(QWidget):
         if getattr(info, "error", None):
             self._set_update_status("set_upd_failed", msg=info.error)
             self.download_button.setVisible(False)
+            self.install_button.setVisible(False)
             return
         if getattr(info, "available", False):
             reason = getattr(info, "download_unavailable", "")
@@ -866,8 +883,10 @@ class SettingsPage(QWidget):
             self._release_url = str(info.url)
             self.release_button.setVisible(True)
             self.download_button.setVisible(bool(getattr(info, "download_url", "")))
+            self.install_button.setVisible(False)
             return
         self.download_button.setVisible(False)
+        self.install_button.setVisible(False)
         self._set_update_status("set_upd_current", version=info.latest or info.current)
 
     def _on_update_failed(self, message: str) -> None:
@@ -892,6 +911,7 @@ class SettingsPage(QWidget):
 
         self.update_status.setVisible(True)
         self._set_update_status("set_upd_downloading")
+        self.install_button.setVisible(False)
         self.download_button.setEnabled(False)
         task = Task(lambda: download_installer(info), parent=self)
         task.done.connect(self._on_download_done)
@@ -905,9 +925,45 @@ class SettingsPage(QWidget):
 
     def _on_download_done(self, path) -> None:
         self._finish_download()
+        self._installer_path = Path(path)
         info = getattr(self, "last_update", None)
         key = "set_upd_downloaded_verified" if getattr(info, "sha256", "") else "set_upd_downloaded"
         self._set_update_status(key, path=str(path))
+        self.install_button.setVisible(True)
+
+    def _ask_install_confirm(self) -> bool:
+        from PySide6.QtWidgets import QMessageBox
+
+        answer = QMessageBox.question(
+            self,
+            tr("set_install_title"),
+            tr("set_install_confirm"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def install_update(self) -> None:
+        """Install the downloaded, verified installer and restart the app."""
+        import os
+        import sys
+
+        path = self._installer_path
+        if path is None or not Path(path).is_file():
+            self._set_update_status("set_upd_no_asset")
+            return
+        if not getattr(sys, "frozen", False):
+            self._set_update_status("set_install_manual", path=str(path))
+            return
+        if not self._ask_install_confirm():
+            return
+        try:
+            launch_installer(Path(path), pid=os.getpid(), relaunch=sys.executable)
+        except (InstallError, OSError) as exc:
+            self._set_update_status("set_install_failed", msg=exc)
+            return
+        self._set_update_status("set_install_launched")
+        QApplication.quit()
 
     def _on_download_failed(self, message: str) -> None:
         self._finish_download()
