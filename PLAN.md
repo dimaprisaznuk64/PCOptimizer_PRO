@@ -1,7 +1,17 @@
 ﻿# Development Plan
 
 ## Status
-- One-click update install (source-only, not committed/released): new
+- Released in v2.3.8 — one-click verified update install: after a SHA-256
+  verified download the Settings page shows «Встановити й перезапустити»; it
+  confirms, spawns the detached hidden PowerShell helper
+  (`app/update/install.py`), closes the app and relaunches it once the silent
+  installer finishes. From source it shows the manual installer path. Commit
+  `a596de1`, tag `v2.3.8`, CI Release published; local exe `2.3.8.0`, portable
+  and installer built, smoke-tested, `app_run` silently upgraded 2.3.7.0→2.3.8.0;
+  24 `v2.3.8_*.png` screenshots refreshed. Verification before bump:
+  **1090 passed / 2 skipped in 253.24 s**; `ruff`, `mypy` (129 files),
+  `compileall`, `git diff --check` clean.
+- One-click update install (source shipped in v2.3.8): new
   `app/update/install.py` — `build_updater_script` / `launch_installer` write a
   detached, hidden PowerShell helper (utf-8-sig BOM for 5.1) that waits for the
   running PID, runs the SHA-256-verified installer with
@@ -14,7 +24,7 @@
   EN/UA keys `set_install_*`. Tests: new `tests/test_update_install.py` (12) +
   6 `tests/test_settings_page.py` tests → **1090 passed / 2 skipped in
   253.67 s**; `ruff`, `mypy` (129 files), `compileall`, `git diff --check`
-  clean. Version/exe/installer unchanged; commit/release pending.
+  clean. Shipped in v2.3.8.
 - Released in v2.3.7 — security & integrity audit fix batch: CSV
   formula-injection neutralised in every report writer (`csv_cell` in
   health/history/diagnostic/performance exports); update checker now follows
@@ -1027,6 +1037,13 @@
   `555c359014eb786126f096ae72fe5d4ffe3b6b1aa1bc9362de06fb1d1dbcf4f1`) and
   `PCOptimizer_PRO_2.3.0_portable.zip` (sha256
   `bd78f104bbc2e8a9194f69485df8e7c85f7f5c1eb79cc4c0b2f299d921eda2c0`).
+- Release v2.3.8: tag `v2.3.8` / `a596de1` (one-click update install); local exe
+  `2.3.8.0` (sha256 `037aee56b11a36485230f16caff4f736aabd85a58ac1aa4bd8b38df700d9a6e2`),
+  portable `PCOptimizer_PRO_2.3.8_portable.zip` (sha256
+  `de7348cb48905a3e8dbd8b50816a566932cc6cdc8647cf1dc000849f134b9b8e`), installer
+  `PCOptimizer_PRO_Setup_2.3.8.exe` (sha256
+  `cb4bc36562d2bd3d43da972780f50e61ea62eecc64cd03ea8a47acb38ea76038`), src zip
+  (sha256 `0fde3fdbba6d2ecb9497112f37047e341dc5d41b44cdae4f5d77b6919cab8f6a`).
 - Audit follow-ups (from `docs/AUDIT_v2.0.1.md`): B-09 is fixed — full pytest
   single run now passes (943 / 1 skipped); B-10 is skipped by owner decision
   (HWiNFO is not installed, live `poll_time` check is not required).
