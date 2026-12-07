@@ -1,6 +1,35 @@
 ﻿# Development Plan
 
 ## Status
+- Auto gaming mode (source-only, uncommitted; version/exe/installer unchanged):
+  opt-in setting `auto_gaming_mode` (default off) that applies the GAMING
+  profile in the background when a known game is detected and reverts it when
+  the game exits.
+  - `GamingService` persists an `auto` flag in `gaming_mode.json`
+    (`_load_mode_state` → `(active, profile, auto)`, new `auto_active`); only an
+    activation with `auto=True` sets it, manual activation/revert clears it.
+  - `OptimizerService.apply_profile(..., avoid_elevation=False)`: automatic
+    apply never pops UAC — when not elevated HAGS is skipped and recorded as
+    `hags_read_ok=False`, so `revert()` leaves it untouched.
+  - `MainWindow`: game-presence watcher now also runs when auto mode (not just
+    quiet-alerts) is enabled; `_on_game_presence_changed` starts an activation /
+    deactivation `Task`, `apply_auto_gaming` reacts to the live setting,
+    `reconcile_auto_gaming()` fixes a restart in the middle of a game, and a
+    post-task guard reverts if the game closed during activation (no busy-loop
+    on repeated failures). Tray + ActivityLog (`act_auto_game`, level via
+    `outcome_level`) report the outcome; `GamingPage.refresh_mode_state()` syncs
+    the toggle made outside the page.
+  - Settings UI gains a checkbox (`set_auto_gaming` + tooltip) wired live through
+    `on_auto_gaming_applied`; EN/UA keys added for the setting, action log and
+    on/off notifications.
+  - Tests: `tests/test_gaming.py` (auto flag persists/clears, manual ≠ auto),
+    `tests/test_optimizer.py` (auto skips HAGS without admin, manual still
+    elevates), `tests/test_alerts.py` (activate+revert on game presence, disabled
+    no-op, reconcile keep/revert, game-closed-during-activation race),
+    `tests/test_settings_page.py` (persist/live apply/reset) and fixed the
+    partial-activate fake for the new `avoid_elevation` kwarg. Verification:
+    **1100 passed / 2 skipped in 174.28 s**; `ruff`, `mypy` (129 files),
+    `compileall`, `git diff --check` clean.
 - Released in v2.3.8 — one-click verified update install: after a SHA-256
   verified download the Settings page shows «Встановити й перезапустити»; it
   confirms, spawns the detached hidden PowerShell helper
