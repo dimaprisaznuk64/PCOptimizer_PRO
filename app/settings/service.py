@@ -28,6 +28,7 @@ DEFAULTS: dict[str, Any] = {
     "language": "UA",
     "temp_alerts_enabled": True,
     "alerts_quiet_during_games": True,
+    "auto_gaming_mode": False,
     "usage_alerts_enabled": True,
     "first_run_completed": True,
     "dashboard_hidden": "",

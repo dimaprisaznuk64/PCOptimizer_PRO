@@ -315,23 +315,35 @@ class RestorePointService:
     def _elevated_script(self, script: str, result_file: str | None = None) -> str:
         encoded = _b64(PS_UTF8_PREFIX + script)
         powershell = self._ps.replace("'", "''")
+        if result_file is not None:
+            out_path = result_file.replace("'", "''")
+            # Run the real script in an elevated child and capture output inside that
+            # child process. Start-Process -RedirectStandard* is incompatible with -Verb RunAs.
+            child = (
+                "$ErrorActionPreference='Continue'; "
+                f"$r = & '{powershell}' -NoProfile -ExecutionPolicy Bypass -EncodedCommand '{encoded}' 2>&1 | Out-String; "
+                "$code = $LASTEXITCODE; "
+                f"[System.IO.File]::WriteAllText('{out_path}', $r, [System.Text.Encoding]::UTF8); "
+                "exit $code"
+            )
+            child_encoded = _b64(child)
+            start = (
+                f"$p=Start-Process -FilePath '{powershell}' -Verb RunAs -Wait -WindowStyle Hidden "
+                f"-ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{child_encoded}') -PassThru"
+            )
+            return (
+                "$ErrorActionPreference='Stop'; "
+                "try { "
+                f"{start}; "
+                f"if (Test-Path -LiteralPath '{out_path}') {{ Get-Content -LiteralPath '{out_path}' -Raw -Encoding UTF8 }}; "
+                f"Remove-Item -LiteralPath '{out_path}' -ErrorAction SilentlyContinue; "
+                "exit $p.ExitCode "
+                f"}} catch {{ Write-Error $_.Exception.Message; exit {UAC_CANCELLED_CODE} }}"
+            )
         start = (
             f"$p=Start-Process -FilePath '{powershell}' -Verb RunAs -Wait -WindowStyle Hidden "
             f"-ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}') -PassThru"
         )
-        if result_file is not None:
-            out_path = result_file.replace("'", "''")
-            err_path = str(Path(result_file).with_suffix(".err")).replace("'", "''")
-            return (
-                "$ErrorActionPreference='Stop'; "
-                "try { "
-                f"{start} -RedirectStandardOutput '{out_path}' -RedirectStandardError '{err_path}'; "
-                f"if (Test-Path -LiteralPath '{out_path}') {{ Get-Content -LiteralPath '{out_path}' -Raw -Encoding UTF8 }}; "
-                f"if (Test-Path -LiteralPath '{err_path}') {{ Get-Content -LiteralPath '{err_path}' -Raw -Encoding UTF8 }}; "
-                f"Remove-Item -LiteralPath '{out_path}','{err_path}' -ErrorAction SilentlyContinue; "
-                "exit $p.ExitCode "
-                f"}} catch {{ Write-Error $_.Exception.Message; exit {UAC_CANCELLED_CODE} }}"
-            )
         return (
             "$ErrorActionPreference='Stop'; "
             "try { "

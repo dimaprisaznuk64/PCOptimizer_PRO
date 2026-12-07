@@ -27,7 +27,13 @@ class FakeOptimizer(OptimizerService):
     def __init__(self, tmp_path) -> None:
         super().__init__(backup_path=tmp_path / "opt_backup.json")
 
-    def apply_profile(self, profile: str, *, with_restore_point: bool = True) -> ApplyReport:
+    def apply_profile(
+        self,
+        profile: str,
+        *,
+        with_restore_point: bool = True,
+        avoid_elevation: bool = False,
+    ) -> ApplyReport:
         return ApplyReport(applied=(), errors=())
 
 

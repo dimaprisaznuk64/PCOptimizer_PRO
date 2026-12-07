@@ -309,9 +309,30 @@ def test_main_window_respects_disabled_usage_alerts(qapp) -> None:
 class _FakeGaming:
     def __init__(self, running: bool) -> None:
         self.running = running
+        self.active = False
+        self.auto_active = False
+        self.state_uncertain = False
+        self.activate_calls: list[dict] = []
+        self.deactivate_calls = 0
 
     def is_game_running(self) -> bool:
         return self.running
+
+    def activate(self, **kwargs):
+        from types import SimpleNamespace
+
+        self.activate_calls.append(kwargs)
+        self.active = True
+        self.auto_active = bool(kwargs.get("auto"))
+        return SimpleNamespace(applied=("x",), errors=())
+
+    def deactivate(self):
+        from types import SimpleNamespace
+
+        self.deactivate_calls += 1
+        self.active = False
+        self.auto_active = False
+        return SimpleNamespace(applied=(), errors=())
 
 
 def _hot_all_snap() -> Snapshot:
@@ -430,3 +451,89 @@ def test_game_presence_watcher_emits_from_background_thread(qapp) -> None:
         time.sleep(0.01)
     assert watcher.stop()
     assert seen and seen[-1] is True
+
+
+def _wait_task(qapp, cond, timeout: float = 8.0) -> bool:
+    import time
+
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        qapp.processEvents()
+        if cond():
+            return True
+        time.sleep(0.01)
+    qapp.processEvents()
+    return cond()
+
+
+def test_auto_gaming_activates_and_reverts_with_game(qapp) -> None:
+    from app.ui.main_window import MainWindow
+
+    gaming = _FakeGaming(False)
+    window = MainWindow(settings=_quiet_settings(auto_gaming_mode=True), gaming=gaming)
+    window._set_game_running(True)
+    assert _wait_task(qapp, lambda: bool(gaming.activate_calls))
+    call = gaming.activate_calls[0]
+    assert call == {
+        "with_restore_point": False,
+        "profile": "GAMING",
+        "auto": True,
+        "avoid_elevation": True,
+    }
+    assert _wait_task(qapp, lambda: window._auto_gaming_task is None)
+    assert window._auto_gaming_applied is True
+
+    window._set_game_running(False)
+    assert _wait_task(qapp, lambda: gaming.deactivate_calls == 1)
+    assert _wait_task(qapp, lambda: window._auto_gaming_task is None)
+    assert window._auto_gaming_applied is False
+
+
+def test_auto_gaming_disabled_does_not_touch_mode(qapp) -> None:
+    from app.ui.main_window import MainWindow
+
+    gaming = _FakeGaming(True)
+    window = MainWindow(settings=_quiet_settings(auto_gaming_mode=False), gaming=gaming)
+    window._set_game_running(True)
+    qapp.processEvents()
+    assert gaming.activate_calls == []
+
+
+def test_reconcile_auto_gaming_keeps_mode_when_game_still_running(qapp) -> None:
+    from app.ui.main_window import MainWindow
+
+    gaming = _FakeGaming(True)
+    gaming.active = True
+    gaming.auto_active = True
+    window = MainWindow(settings=_quiet_settings(auto_gaming_mode=True), gaming=gaming)
+    window.reconcile_auto_gaming()
+    qapp.processEvents()
+    assert window._auto_gaming_applied is True
+    assert gaming.deactivate_calls == 0
+
+
+def test_reconcile_auto_gaming_reverts_when_setting_disabled(qapp) -> None:
+    from app.ui.main_window import MainWindow
+
+    gaming = _FakeGaming(True)
+    gaming.active = True
+    gaming.auto_active = True
+    window = MainWindow(settings=_quiet_settings(auto_gaming_mode=False), gaming=gaming)
+    window.reconcile_auto_gaming()
+    assert _wait_task(qapp, lambda: gaming.deactivate_calls == 1)
+    assert window._auto_gaming_applied is False
+
+
+def test_auto_gaming_reverts_if_game_closed_during_activation(qapp) -> None:
+    from types import SimpleNamespace
+
+    from app.ui.main_window import MainWindow
+
+    gaming = _FakeGaming(False)
+    gaming.active = True
+    gaming.auto_active = True
+    window = MainWindow(settings=_quiet_settings(auto_gaming_mode=True), gaming=gaming)
+    window._game_running = False
+    window._on_auto_gaming_done(SimpleNamespace(errors=()))
+    assert _wait_task(qapp, lambda: gaming.deactivate_calls == 1)
+    assert _wait_task(qapp, lambda: window._auto_gaming_task is None)

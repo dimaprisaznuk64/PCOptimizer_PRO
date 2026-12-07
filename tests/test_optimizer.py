@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 
 import pytest
@@ -267,6 +268,29 @@ def test_hags_without_admin_uses_elevation(fake, tmp_path) -> None:
     report = service.apply_profile("GAMING")
     assert report.errors == ()
     assert fake.elevated  # elevation requested
+    assert fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] == 2
+
+
+def test_auto_apply_skips_hags_without_admin(fake, tmp_path) -> None:
+    fake.admin = False
+    service = fake.make_service(tmp_path)
+    report = service.apply_profile(
+        "GAMING", with_restore_point=False, avoid_elevation=True
+    )
+    assert report.errors == ()
+    assert fake.elevated == []  # no UAC, no elevated PowerShell
+    assert ("HKLM", HAGS_KEY, HAGS_VALUE) not in fake.reg
+    backup = json.loads((tmp_path / "backup.json").read_text(encoding="utf-8"))
+    assert backup["hags_read_ok"] is False
+    service.revert()
+    assert ("HKLM", HAGS_KEY, HAGS_VALUE) not in fake.reg
+
+
+def test_manual_apply_still_elevates_hags(fake, tmp_path) -> None:
+    fake.admin = False
+    service = fake.make_service(tmp_path)
+    service.apply_profile("GAMING", with_restore_point=False)
+    assert fake.elevated
     assert fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] == 2
 
 

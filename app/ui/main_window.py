@@ -179,6 +179,8 @@ class MainWindow(QMainWindow):
         self._processes = processes or ProcessService()
         self._game_running = False
         self._game_watcher: _GamePresenceWatcher | None = None
+        self._auto_gaming_applied = False
+        self._auto_gaming_task: Task | None = None
         self._force_quit = False
         self._last_snapshot = None
         self._nav_history: list[str] = []
@@ -239,10 +241,12 @@ class MainWindow(QMainWindow):
                 on_dashboard_hidden_applied=self.apply_dashboard_hidden,
                 on_monitor_profile_applied=self.apply_monitor_profile,
                 on_quiet_games_applied=self.apply_quiet_games,
+                on_auto_gaming_applied=self.apply_auto_gaming,
                 on_overlay_applied=self.apply_overlay,
                 on_presentmon_source_applied=self.apply_presentmon_source,
                 monitor_profile=str(self.settings.get("monitor_profile")),
                 history=self._history,
+                gaming_service=self._gaming,
             )
         ):
             self._index_by_key[key] = i
@@ -612,10 +616,12 @@ class MainWindow(QMainWindow):
                 on_dashboard_hidden_applied=self.apply_dashboard_hidden,
                 on_monitor_profile_applied=self.apply_monitor_profile,
                 on_quiet_games_applied=self.apply_quiet_games,
+                on_auto_gaming_applied=self.apply_auto_gaming,
                 on_overlay_applied=self.apply_overlay,
                 on_presentmon_source_applied=self.apply_presentmon_source,
                 monitor_profile=str(self.settings.get("monitor_profile")),
                 history=self._history,
+                gaming_service=self._gaming,
             )
         ):
             self._index_by_key[page_key] = i
@@ -707,18 +713,19 @@ class MainWindow(QMainWindow):
         self._check_usage_alert(snapshot, game_running)
 
     def start_game_watcher(self) -> None:
-        if self._game_watcher is not None or not self.settings.get("alerts_quiet_during_games"):
+        if self._game_watcher is not None:
+            return
+        if not (
+            self.settings.get("alerts_quiet_during_games")
+            or self.settings.get("auto_gaming_mode")
+        ):
             return
         watcher = _GamePresenceWatcher(self._gaming, interval_s=self._monitor_profile.game_presence_s)
         watcher.presence.connect(self._set_game_running)
         self._game_watcher = watcher
         watcher.start()
 
-    def apply_quiet_games(self, enabled: bool) -> None:
-        """Start/stop background process polling with the live setting."""
-        if enabled:
-            self.start_game_watcher()
-            return
+    def _stop_game_watcher(self) -> None:
         self._game_running = False
         watcher = self._game_watcher
         if watcher is None:
@@ -728,8 +735,130 @@ class MainWindow(QMainWindow):
         else:
             _log.warning("game watcher did not stop in time; keeping it registered")
 
+    def apply_quiet_games(self, enabled: bool) -> None:
+        """Start/stop background process polling with the live setting."""
+        if enabled or self.settings.get("auto_gaming_mode"):
+            self.start_game_watcher()
+            return
+        self._stop_game_watcher()
+
+    def apply_auto_gaming(self, enabled: bool) -> None:
+        """React to the live "auto gaming mode" setting."""
+        if enabled:
+            self.start_game_watcher()
+            return
+        if not self.settings.get("alerts_quiet_during_games"):
+            self._stop_game_watcher()
+        if self._auto_gaming_applied and self._gaming.active:
+            self._start_auto_gaming_task(self._gaming.deactivate)
+
+    def reconcile_auto_gaming(self) -> None:
+        """Restore consistent state after a restart in the middle of a game."""
+        if not self._gaming.auto_active:
+            return
+        enabled = bool(self.settings.get("auto_gaming_mode"))
+        try:
+            running = bool(self._gaming.is_game_running())
+        except Exception:  # noqa: BLE001 - presence detection must never block startup
+            running = False
+        if enabled and running:
+            self._auto_gaming_applied = True
+            return
+        self._auto_gaming_applied = False
+        self._start_auto_gaming_task(self._gaming.deactivate)
+
     def _set_game_running(self, running: bool) -> None:
-        self._game_running = bool(running)
+        running = bool(running)
+        changed = running != self._game_running
+        self._game_running = running
+        if changed:
+            self._on_game_presence_changed(running)
+
+    def _on_game_presence_changed(self, running: bool) -> None:
+        if not self.settings.get("auto_gaming_mode"):
+            return
+        if running:
+            if self._gaming.active or self._auto_gaming_task is not None:
+                return
+            self._start_auto_gaming_task(
+                lambda: self._gaming.activate(
+                    with_restore_point=False,
+                    profile="GAMING",
+                    auto=True,
+                    avoid_elevation=True,
+                )
+            )
+            return
+        if self._auto_gaming_task is not None:
+            return
+        if not self._auto_gaming_applied:
+            return
+        if not self._gaming.active:
+            self._auto_gaming_applied = False
+            return
+        self._start_auto_gaming_task(self._gaming.deactivate)
+
+    def _start_auto_gaming_task(self, runner) -> None:
+        if self._auto_gaming_task is not None:
+            return
+        task = Task(runner, parent=self)
+        self._auto_gaming_task = task
+        task.done.connect(self._on_auto_gaming_done)
+        task.failed.connect(self._on_auto_gaming_failed)
+        task.start()
+
+    def _on_auto_gaming_done(self, result) -> None:
+        from .activity import outcome_level, record
+
+        self._auto_gaming_task = None
+        errors = tuple(getattr(result, "errors", ()) or ())
+        active = bool(self._gaming.active)
+        self._auto_gaming_applied = bool(active and self._gaming.auto_active)
+        if active:
+            detail = tr("auto_game_on")
+        else:
+            detail = tr("auto_game_off")
+        if errors:
+            detail = f"{detail} — {errors[0]}"
+            _log.warning("auto gaming mode: %s", "; ".join(errors))
+        else:
+            _log.info("auto gaming mode: %s", detail)
+        try:
+            record(
+                tr("act_auto_game"),
+                detail,
+                level=outcome_level(
+                    has_errors=bool(errors), achieved=active == self._game_running
+                ),
+                source="gaming",
+            )
+        except Exception:  # noqa: BLE001 - activity logging must not break the toggle
+            pass
+        if self.tray is not None:
+            self.tray.show_message(tr("act_auto_game"), detail)
+        self._refresh_gaming_page()
+        # A game may have closed while activation was still running; in that
+        # case the mode is now on with no game, so revert it once the task is
+        # free. Only the "revert" direction is retried here so a failing
+        # activation can never spin into a busy loop.
+        if (
+            self.settings.get("auto_gaming_mode")
+            and not self._game_running
+            and self._auto_gaming_applied
+            and self._gaming.active
+        ):
+            self._on_game_presence_changed(False)
+
+    def _on_auto_gaming_failed(self, message: str) -> None:
+        self._auto_gaming_task = None
+        self._auto_gaming_applied = False
+        _log.warning("auto gaming mode failed: %s", message)
+
+    def _refresh_gaming_page(self) -> None:
+        page = self.page("gaming")
+        refresh = getattr(page, "refresh_mode_state", None)
+        if refresh is not None:
+            refresh()
 
     def _game_is_running(self) -> bool:
         if not self.settings.get("alerts_quiet_during_games"):
@@ -1049,6 +1178,8 @@ def run(argv: list[str] | None = None) -> int:
     window.schedule_health_scan()
     window.schedule_update_check()
     window.apply_quiet_games(bool(settings.get("alerts_quiet_during_games")))
+    window.apply_auto_gaming(bool(settings.get("auto_gaming_mode")))
+    window.reconcile_auto_gaming()
     sampler.start()
     try:
         return app.exec()

@@ -32,17 +32,39 @@ def _make_steam(tmp_path, games: dict[str, list[str]]) -> None:
             (game_dir / exe).write_bytes(b"MZ")
 
 
+def _write_manifest(root, appid: str, name: str, installdir: str) -> None:
+    steamapps = root / "steamapps"
+    steamapps.mkdir(parents=True, exist_ok=True)
+    (steamapps / f"appmanifest_{appid}.acf").write_text(
+        '"AppState"\n'
+        "{\n"
+        f'\t"appid"\t\t"{appid}"\n'
+        f'\t"name"\t\t"{name}"\n'
+        f'\t"installdir"\t\t"{installdir}"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
+
 class FakeOptimizer(OptimizerService):
     def __init__(self, tmp_path) -> None:
         super().__init__(backup_path=tmp_path / "opt_backup.json")
         self.apply_calls: list[tuple[str, bool]] = []
+        self.avoid_elevation = False
         self.revert_calls = 0
         self.fail_restore = False
         self.fail_all = False
         self.fail_revert = False
 
-    def apply_profile(self, profile: str, *, with_restore_point: bool = True) -> ApplyReport:
+    def apply_profile(
+        self,
+        profile: str,
+        *,
+        with_restore_point: bool = True,
+        avoid_elevation: bool = False,
+    ) -> ApplyReport:
         self.apply_calls.append((profile, with_restore_point))
+        self.avoid_elevation = avoid_elevation
         if self.fail_restore:
             return ApplyReport(applied=(), errors=("restore point failed: nope",))
         if self.fail_all:
@@ -100,6 +122,74 @@ def test_detect_running_flag(tmp_path) -> None:
     games = {g.id: g for g in service.detect()}
     assert games["cs2"].running is True
     assert games["pubg"].running is False
+
+
+def test_detect_scans_all_steam_manifests(tmp_path) -> None:
+    _make_steam(
+        tmp_path,
+        {
+            "Hogwarts Legacy": ["HogwartsLegacy.exe", "UnityCrashHandler64.exe"],
+            "Helldivers 2": ["start_protected_game.exe"],
+        },
+    )
+    _write_manifest(tmp_path, "990080", "Hogwarts Legacy", "Hogwarts Legacy")
+    _write_manifest(tmp_path, "553850", "HELLDIVERS™ 2", "Helldivers 2")
+
+    games = {g.id: g for g in _service(tmp_path, roots=[str(tmp_path)]).detect()}
+
+    hogwarts = games["steam:990080"]
+    assert hogwarts.installed is True
+    assert hogwarts.name == "Hogwarts Legacy"
+    assert hogwarts.source == "Steam"
+    assert hogwarts.appid == "990080"
+    assert hogwarts.location.endswith("HogwartsLegacy.exe")
+
+    helldivers = games["steam:553850"]
+    assert helldivers.installed is True
+    assert helldivers.name == "HELLDIVERS™ 2"
+
+
+def test_detect_skips_tool_manifests(tmp_path) -> None:
+    _make_steam(tmp_path, {"Steamworks Shared": []})
+    _write_manifest(tmp_path, "228980", "Steamworks Common Redistributables", "Steamworks Shared")
+
+    ids = {g.id for g in _service(tmp_path, roots=[str(tmp_path)]).detect()}
+    assert "steam:228980" not in ids
+
+
+def test_detect_manifest_supersedes_known_folder_name(tmp_path) -> None:
+    # Dota 2 installs into "dota 2 beta", so a manifest lookup by appid must win
+    # over the curated steam_folder name and must not create a duplicate entry.
+    _make_steam(tmp_path, {"dota 2 beta": ["dota2.exe"]})
+    _write_manifest(tmp_path, "570", "Dota 2", "dota 2 beta")
+
+    games = {g.id: g for g in _service(tmp_path, roots=[str(tmp_path)]).detect()}
+    assert games["dota2"].installed is True
+    assert games["dota2"].location.endswith("dota2.exe")
+    assert "steam:570" not in games
+
+
+def test_detect_ignores_manifest_without_folder(tmp_path) -> None:
+    _write_manifest(tmp_path, "3764200", "Resident Evil Requiem", "Missing Folder")
+    ids = {g.id for g in _service(tmp_path, roots=[str(tmp_path)]).detect()}
+    assert "steam:3764200" not in ids
+
+
+def test_detect_ignores_broken_manifest(tmp_path) -> None:
+    steamapps = tmp_path / "steamapps"
+    steamapps.mkdir(parents=True)
+    (steamapps / "appmanifest_bad.acf").write_text('"name" "Broken', encoding="utf-8")
+    (steamapps / "common" / "Whatever").mkdir(parents=True)
+    # Missing appid/installdir -> skipped, no crash.
+    games = _service(tmp_path, roots=[str(tmp_path)]).detect()
+    assert all(not g.id.startswith("steam:") for g in games)
+
+
+def test_is_game_running_scans_generic_steam_game(tmp_path) -> None:
+    _make_steam(tmp_path, {"Hogwarts Legacy": ["HogwartsLegacy.exe"]})
+    _write_manifest(tmp_path, "990080", "Hogwarts Legacy", "Hogwarts Legacy")
+    service = _service(tmp_path, roots=[str(tmp_path)], running=["hogwartslegacy.exe"])
+    assert service.is_game_running() is True
 
 
 def test_is_game_running_detects_known_and_custom(tmp_path) -> None:
@@ -291,7 +381,12 @@ def test_activate_without_restore_point(tmp_path) -> None:
 def test_partial_activate_marks_mode_uncertain(tmp_path) -> None:
     fake = FakeOptimizer(tmp_path)
 
-    def partial(profile: str, *, with_restore_point: bool = True) -> ApplyReport:
+    def partial(
+        profile: str,
+        *,
+        with_restore_point: bool = True,
+        avoid_elevation: bool = False,
+    ) -> ApplyReport:
         return ApplyReport(applied=("power plan → High performance",), errors=("HAGS failed",))
 
     fake.apply_profile = partial  # type: ignore[method-assign]
@@ -401,7 +496,14 @@ class CannedGamingService(GamingService):
     def detect(self):
         return list(self.games)
 
-    def activate(self, *, with_restore_point: bool = True, profile: str = "GAMING") -> ApplyReport:
+    def activate(
+        self,
+        *,
+        with_restore_point: bool = True,
+        profile: str = "GAMING",
+        auto: bool = False,
+        avoid_elevation: bool = False,
+    ) -> ApplyReport:
         self.mode_calls.append("activate")
         self._active = True
         return ApplyReport(applied=("x",), errors=())
@@ -515,6 +617,27 @@ def test_activate_uses_selected_profile(tmp_path) -> None:
     service.activate(profile="PERFORMANCE", with_restore_point=False)
     assert optimizer.apply_calls == [("PERFORMANCE", False)]
     assert service.active_profile == "PERFORMANCE"
+
+
+def test_auto_mode_flag_persists_and_clears(tmp_path) -> None:
+    optimizer = FakeOptimizer(tmp_path)
+    service = _service(tmp_path, fake_opt=optimizer)
+    report = service.activate(auto=True, with_restore_point=False, avoid_elevation=True)
+    assert report.applied
+    assert service.auto_active is True
+    assert optimizer.avoid_elevation is True
+    fresh = _service(tmp_path, fake_opt=optimizer)
+    assert fresh.active is True
+    assert fresh.auto_active is True
+    fresh.deactivate()
+    assert fresh.auto_active is False
+    assert _service(tmp_path, fake_opt=optimizer).auto_active is False
+
+
+def test_manual_activation_is_not_marked_auto(tmp_path) -> None:
+    service = _service(tmp_path)
+    service.activate(with_restore_point=False)
+    assert service.auto_active is False
 
 
 def test_corrupt_profile_store_is_quarantined(tmp_path) -> None:

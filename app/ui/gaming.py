@@ -450,6 +450,11 @@ class GamingPage(QWidget):
             self.mode_label.setText(tr("game_mode_off"))
             self.mode_button.setText(tr("game_enable_btn"))
 
+    def refresh_mode_state(self) -> None:
+        """Sync the toggle UI with a mode change made outside this page."""
+        self._update_mode_label()
+        ActivityLog.instance().gaming_active = self._service.active
+
     def apply_snapshot(self, snapshot) -> None:
         self._snapshot = snapshot
 

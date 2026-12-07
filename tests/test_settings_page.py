@@ -104,6 +104,20 @@ def test_reset_applies_quiet_games_toggle_live(qapp, tmp_path) -> None:
     assert applied == [False, True]
 
 
+def test_auto_gaming_toggle_persists_and_applies_live(qapp, tmp_path) -> None:
+    applied: list[bool] = []
+    page = _page(qapp, tmp_path, on_auto_gaming_applied=applied.append)
+    assert page.auto_gaming_check.isChecked() is False
+    page.auto_gaming_check.setChecked(True)
+    page.save()
+    page.save()  # unchanged value must not re-apply
+    page.auto_gaming_check.setChecked(False)
+    page.save()
+    assert applied == [True, False]
+    page.reset()
+    assert page.auto_gaming_check.isChecked() is False
+
+
 def test_save_sets_up_logging(qapp, tmp_path) -> None:
     import logging as _logging
 
@@ -169,6 +183,7 @@ def test_collect_values_shape(qapp, tmp_path) -> None:
         "update_check_enabled",
         "temp_alerts_enabled",
         "alerts_quiet_during_games",
+        "auto_gaming_mode",
         "usage_alerts_enabled",
         "log_level",
         "theme",
@@ -182,6 +197,7 @@ def test_collect_values_shape(qapp, tmp_path) -> None:
     assert isinstance(values["minimize_to_tray"], bool)
     assert isinstance(values["temp_alerts_enabled"], bool)
     assert isinstance(values["alerts_quiet_during_games"], bool)
+    assert isinstance(values["auto_gaming_mode"], bool)
     assert isinstance(values["usage_alerts_enabled"], bool)
     assert isinstance(values["overlay_enabled"], bool)
     assert isinstance(values["presentmon_csv_path"], str)

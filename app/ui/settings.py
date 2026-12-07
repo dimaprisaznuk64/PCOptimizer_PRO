@@ -77,6 +77,7 @@ class SettingsPage(QWidget):
         on_dashboard_hidden_applied=None,
         on_monitor_profile_applied=None,
         on_quiet_games_applied=None,
+        on_auto_gaming_applied=None,
         on_overlay_applied=None,
         on_presentmon_source_applied=None,
     ) -> None:
@@ -91,6 +92,7 @@ class SettingsPage(QWidget):
         self._on_dashboard_hidden_applied = on_dashboard_hidden_applied
         self._on_monitor_profile_applied = on_monitor_profile_applied
         self._on_quiet_games_applied = on_quiet_games_applied
+        self._on_auto_gaming_applied = on_auto_gaming_applied
         self._on_overlay_applied = on_overlay_applied
         self._on_presentmon_source_applied = on_presentmon_source_applied
         self._check_task: Task | None = None
@@ -226,6 +228,8 @@ class SettingsPage(QWidget):
         self.tray_metrics_check.setText(tr("set_tray_metrics"))
         self.temp_alerts_check.setText(tr("set_temp_alerts"))
         self.quiet_games_check.setText(tr("set_quiet_games"))
+        self.auto_gaming_check.setText(tr("set_auto_gaming"))
+        self.auto_gaming_check.setToolTip(tr("set_auto_gaming_tip"))
         self.usage_alerts_check.setText(tr("set_usage_alerts"))
         self.overlay_check.setText(tr("set_overlay_enabled"))
         self.overlay_check.setToolTip(tr("set_overlay_tip"))
@@ -280,6 +284,7 @@ class SettingsPage(QWidget):
         15: "monitor profile eco balanced performance профіль моніторингу продуктивність економія",
         16: "fps overlay cpu gpu hotkey presentmon оверлей накладання гарячі клавіші",
         17: "presentmon csv path source fps шлях джерело",
+        18: "auto gaming mode automatic game start ігровий режим автоматично гра запуск",
     }
     _SEARCH_LOGGING = "logging logs level folder clear refresh журнал події рівень папка очистити оновити"
     _SEARCH_ACTIONS = (
@@ -456,6 +461,10 @@ class SettingsPage(QWidget):
         self.quiet_games_check = QCheckBox(tr("set_quiet_games"))
         grid.addWidget(self.quiet_games_check, 10, 0, 1, 2)
 
+        self.auto_gaming_check = QCheckBox(tr("set_auto_gaming"))
+        self.auto_gaming_check.setToolTip(tr("set_auto_gaming_tip"))
+        grid.addWidget(self.auto_gaming_check, 18, 0, 1, 2)
+
         self.usage_alerts_check = QCheckBox(tr("set_usage_alerts"))
         grid.addWidget(self.usage_alerts_check, 11, 0, 1, 2)
 
@@ -540,6 +549,7 @@ class SettingsPage(QWidget):
             self.tray_metrics_check,
             self.temp_alerts_check,
             self.quiet_games_check,
+            self.auto_gaming_check,
             self.usage_alerts_check,
             self.overlay_check,
             self.update_check,
@@ -642,6 +652,7 @@ class SettingsPage(QWidget):
         self.update_check.setChecked(bool(self._service.get("update_check_enabled")))
         self.temp_alerts_check.setChecked(self._service.get("temp_alerts_enabled"))
         self.quiet_games_check.setChecked(bool(self._service.get("alerts_quiet_during_games")))
+        self.auto_gaming_check.setChecked(bool(self._service.get("auto_gaming_mode")))
         self.usage_alerts_check.setChecked(bool(self._service.get("usage_alerts_enabled")))
         self.overlay_check.setChecked(bool(self._service.get("overlay_enabled")))
         self.presentmon_edit.setText(str(self._service.get("presentmon_csv_path") or ""))
@@ -663,6 +674,7 @@ class SettingsPage(QWidget):
             "update_check_enabled": self.update_check.isChecked(),
             "temp_alerts_enabled": self.temp_alerts_check.isChecked(),
             "alerts_quiet_during_games": self.quiet_games_check.isChecked(),
+            "auto_gaming_mode": self.auto_gaming_check.isChecked(),
             "usage_alerts_enabled": self.usage_alerts_check.isChecked(),
             "overlay_enabled": self.overlay_check.isChecked(),
             "presentmon_csv_path": self.presentmon_edit.text().strip(),
@@ -673,6 +685,7 @@ class SettingsPage(QWidget):
 
     def save(self) -> None:
         previous_quiet = bool(self._service.get("alerts_quiet_during_games"))
+        previous_auto = bool(self._service.get("auto_gaming_mode"))
         previous_overlay = bool(self._service.get("overlay_enabled"))
         previous_presentmon = str(self._service.get("presentmon_csv_path") or "")
         try:
@@ -707,6 +720,7 @@ class SettingsPage(QWidget):
             previous_quiet,
             previous_overlay,
             previous_presentmon,
+            previous_auto=previous_auto,
         )
         if postponed:
             self.status_label.setText(tr("set_live_postponed"))
@@ -722,6 +736,8 @@ class SettingsPage(QWidget):
         previous_quiet: bool | None = None,
         previous_overlay: bool | None = None,
         previous_presentmon: str | None = None,
+        *,
+        previous_auto: bool | None = None,
     ) -> bool:
         language = str(self._service.get("language"))
         theme = str(self._service.get("theme"))
@@ -759,6 +775,13 @@ class SettingsPage(QWidget):
             and self._on_quiet_games_applied is not None
         ):
             self._on_quiet_games_applied(quiet)
+        auto = bool(self._service.get("auto_gaming_mode"))
+        if (
+            previous_auto is not None
+            and auto != previous_auto
+            and self._on_auto_gaming_applied is not None
+        ):
+            self._on_auto_gaming_applied(auto)
         presentmon = str(self._service.get("presentmon_csv_path") or "")
         if (
             previous_presentmon is not None
@@ -783,6 +806,7 @@ class SettingsPage(QWidget):
         previous_profile = getattr(self, "_loaded_profile", DEFAULT_PROFILE)
         previous_interval = getattr(self, "_loaded_interval", 1000)
         previous_quiet = bool(self._service.get("alerts_quiet_during_games"))
+        previous_auto = bool(self._service.get("auto_gaming_mode"))
         previous_overlay = bool(self._service.get("overlay_enabled"))
         previous_presentmon = str(self._service.get("presentmon_csv_path") or "")
         self._service.reset()
@@ -803,6 +827,7 @@ class SettingsPage(QWidget):
             previous_quiet,
             previous_overlay,
             previous_presentmon,
+            previous_auto=previous_auto,
         )
         if postponed:
             self.status_label.setText(tr("set_live_postponed"))

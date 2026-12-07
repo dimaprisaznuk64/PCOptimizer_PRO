@@ -193,10 +193,22 @@ class OptimizerService:
 
     # ---------- apply ----------
 
-    def apply_profile(self, profile: str, *, with_restore_point: bool = True) -> ApplyReport:
+    def apply_profile(
+        self,
+        profile: str,
+        *,
+        with_restore_point: bool = True,
+        avoid_elevation: bool = False,
+    ) -> ApplyReport:
         spec = PROFILES.get(profile.upper())
         if spec is None:
             raise OptimizerError(f"unknown profile {profile}")
+
+        # Automatic (game-triggered) application must never pop a UAC prompt.
+        # HAGS needs administrator rights, so when elevation is not allowed and
+        # we are not elevated already, skip it and mark it as "do not touch on
+        # revert" in the backup. The rest of the profile is HKCU/powercfg only.
+        skip_hags = bool(avoid_elevation and "hags" in spec and not self._is_admin())
 
         restore_label: str | None = None
         restore_status: str | None = None
@@ -222,7 +234,7 @@ class OptimizerService:
             restore_label = result.label
             restore_status = STATUS_CREATED
 
-        self._save_backup(profile, spec)
+        self._save_backup(profile, spec, skip_hags=skip_hags)
 
         applied: list[str] = []
         errors: list[str] = []
@@ -243,7 +255,7 @@ class OptimizerService:
             except OptimizerError as e:
                 errors.append(str(e))
 
-        if "hags" in spec:
+        if "hags" in spec and not skip_hags:
             target = bool(spec["hags"])
             try:
                 self._set_hags(target)
@@ -420,7 +432,11 @@ class OptimizerService:
     # ---------- backup ----------
 
     def _save_backup(
-        self, profile: str | None = None, spec: dict[str, object] | None = None
+        self,
+        profile: str | None = None,
+        spec: dict[str, object] | None = None,
+        *,
+        skip_hags: bool = False,
     ) -> None:
         # The backup represents the state *before our first change*. Keeping the
         # first snapshot means switching profiles twice still restores the
@@ -456,6 +472,8 @@ class OptimizerService:
             ("hags", hags_err),
             ("visual", vis_err),
         ):
+            if skip_hags and key == "hags":
+                continue
             if spec and key in spec and err is not None:
                 raise OptimizerError(f"{err} — aborting before any change")
         data = {
@@ -471,7 +489,9 @@ class OptimizerService:
             "hags": state.hags,
             # Raw DWORD so revert can restore 0 exactly instead of 1.
             "hags_raw": hags_raw,
-            "hags_read_ok": hags_err is None,
+            # False means "never touched this setting" — revert() leaves it
+            # alone. Used when automatic application skips HAGS (no admin).
+            "hags_read_ok": (hags_err is None) and not skip_hags,
             "visual_fx": state.visual_fx,
             "visual_fx_read_ok": vis_err is None,
         }

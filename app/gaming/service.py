@@ -170,6 +170,134 @@ def _find_exe(folder: Path, exe_names: Sequence[str], depth: int = 5) -> str | N
     return None
 
 
+def _acf_value(text: str, key: str) -> str:
+    """Read a top-level KeyValues string from a Steam manifest."""
+    match = re.search(rf'"{re.escape(key)}"\s+"((?:[^"\\]|\\.)*)"', text)
+    if not match:
+        return ""
+    return match.group(1).replace("\\\\", "\\").replace('\\"', '"')
+
+
+def _parse_manifest(path: Path) -> tuple[str, str, str] | None:
+    """Return ``(appid, name, installdir)`` for one ``appmanifest_*.acf``."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    appid = _acf_value(text, "appid")
+    name = _acf_value(text, "name")
+    installdir = _acf_value(text, "installdir")
+    if not appid.isdigit() or not name or not installdir:
+        return None
+    return appid, name, installdir
+
+
+@dataclass(frozen=True, slots=True)
+class SteamApp:
+    appid: str
+    name: str
+    folder: Path
+    root: Path
+
+
+def _scan_steam_manifests(roots: Sequence[Path]) -> list[SteamApp]:
+    """Enumerate every installed Steam app that has a real install folder."""
+    found: list[SteamApp] = []
+    seen: set[str] = set()
+    for root in roots:
+        steamapps = root / "steamapps"
+        if not steamapps.is_dir():
+            continue
+        try:
+            manifests = sorted(steamapps.glob("appmanifest_*.acf"))
+        except OSError:
+            continue
+        for manifest in manifests:
+            parsed = _parse_manifest(manifest)
+            if parsed is None:
+                continue
+            appid, name, installdir = parsed
+            if appid in seen:
+                continue
+            folder = steamapps / "common" / installdir
+            if not folder.is_dir():
+                continue
+            seen.add(appid)
+            found.append(SteamApp(appid=appid, name=name, folder=folder, root=root))
+    return found
+
+
+_NON_GAME_NAME_PARTS = (
+    "steamworks",
+    "redistributable",
+    "steam linux runtime",
+    "proton",
+    "steamvr",
+    "steam client",
+)
+_SKIP_EXE_PREFIXES = (
+    "unins",
+    "vcredist",
+    "vc_redist",
+    "dxsetup",
+    "dxwebsetup",
+    "dotnet",
+    "eula",
+    "crashreport",
+    "unitycrashhandler",
+    "installermessage",
+    "notification_helper",
+    "steamerrorreporter",
+)
+_SKIP_EXE_NAMES = {"launcher.exe", "config.exe", "setup.exe", "install.exe"}
+
+
+def _looks_like_tool(name: str) -> bool:
+    lowered = name.lower()
+    return any(part in lowered for part in _NON_GAME_NAME_PARTS)
+
+
+def _is_helper_exe(name: str) -> bool:
+    lowered = name.lower()
+    return lowered in _SKIP_EXE_NAMES or lowered.startswith(_SKIP_EXE_PREFIXES)
+
+
+def _find_game_exes(folder: Path, depth: int = 3, limit: int = 8) -> list[Path]:
+    """Bounded BFS for plausible game executables inside an install folder."""
+    found: list[Path] = []
+    level = [folder]
+    for _ in range(depth):
+        next_level: list[Path] = []
+        for directory in level:
+            try:
+                children = list(directory.iterdir())
+            except OSError:
+                continue
+            for child in children:
+                if child.is_file() and child.suffix.lower() == ".exe":
+                    if not _is_helper_exe(child.name):
+                        found.append(child)
+                        if len(found) >= limit:
+                            return found
+                elif child.is_dir():
+                    next_level.append(child)
+        level = next_level
+    return found
+
+
+def _pick_main_exe(exes: Sequence[Path]) -> Path | None:
+    if not exes:
+        return None
+
+    def _size(path: Path) -> int:
+        try:
+            return path.stat().st_size
+        except OSError:
+            return 0
+
+    return max(exes, key=_size)
+
+
 def _default_open_uri(uri: str) -> None:
     import os
 
@@ -210,9 +338,11 @@ class GamingService:
         self._running_cache_s = running_cache_s
         self._running_cached_until = 0.0
         self._running_cached_value = False
+        self._steam_targets_until = 0.0
+        self._steam_targets: set[str] = set()
         # The applied-profile backup survives restarts; if it was a GAMING profile
         # the mode really is still on, so restore the flag instead of lying "off".
-        self._active, self._active_profile = self._load_mode_state()
+        self._active, self._active_profile, self._auto = self._load_mode_state()
         self.state_uncertain = False
         self.last_report: ApplyReport | None = None
 
@@ -224,6 +354,11 @@ class GamingService:
     def active_profile(self) -> str:
         return self._active_profile
 
+    @property
+    def auto_active(self) -> bool:
+        """True when the current mode was applied by the automatic game watcher."""
+        return self._auto
+
     def is_game_running(self) -> bool:
         now = time.monotonic()
         if self._running_cache_s > 0 and now < self._running_cached_until:
@@ -233,6 +368,7 @@ class GamingService:
         except OSError:
             running = set()
         targets = {exe.lower() for spec in KNOWN_GAMES for exe in spec.exe_names}
+        targets |= self._steam_exe_targets()
         try:
             for entry in self._load_custom():
                 exe = Path(str(entry.get("exe", "")))
@@ -245,24 +381,59 @@ class GamingService:
         self._running_cached_until = now + self._running_cache_s
         return value
 
+    def _steam_exe_targets(self) -> set[str]:
+        """Executable names of every scanned Steam game, cached for a while.
+
+        Folder walks are heavier than a plain process-name lookup, so the result
+        is cached for at least a minute even when the running-name cache is short.
+        """
+        now = time.monotonic()
+        if now < self._steam_targets_until:
+            return self._steam_targets
+        targets: set[str] = set()
+        try:
+            roots = [Path(r) for r in self._steam_roots()]
+            for entry in _scan_steam_manifests(roots):
+                if _looks_like_tool(entry.name):
+                    continue
+                for exe in _find_game_exes(entry.folder, depth=2, limit=4):
+                    targets.add(exe.name.lower())
+        except OSError:
+            targets = set()
+        self._steam_targets = targets
+        self._steam_targets_until = now + max(self._running_cache_s, 60.0)
+        return targets
+
     # ---------- detection ----------
 
     def detect(self) -> list[DetectedGame]:
         running = {name.lower() for name in self._running_names()}
         roots = [Path(r) for r in self._steam_roots()]
+        manifests = _scan_steam_manifests(roots)
+        by_appid = {entry.appid: entry for entry in manifests}
         games: list[DetectedGame] = []
+        claimed_ids: set[str] = set()
+        claimed_appids: set[str] = set()
 
         for spec in KNOWN_GAMES:
             exe_path: str | None = None
             location = ""
             cover = ""
-            for root in roots:
-                folder = root / "steamapps" / "common" / spec.steam_folder
-                if folder.is_dir():
-                    location = str(folder)
-                    exe_path = _find_exe(folder, spec.exe_names)
-                    cover = _find_cover(root, spec.appid)
-                    break
+            appid = spec.appid
+            known_entry = by_appid.get(spec.appid) if spec.appid else None
+            if known_entry is not None:
+                folder = known_entry.folder
+                location = str(folder)
+                exe_path = _find_exe(folder, spec.exe_names)
+                cover = _find_cover(known_entry.root, spec.appid)
+            else:
+                for root in roots:
+                    folder = root / "steamapps" / "common" / spec.steam_folder
+                    if folder.is_dir():
+                        location = str(folder)
+                        exe_path = _find_exe(folder, spec.exe_names)
+                        cover = _find_cover(root, spec.appid)
+                        break
             games.append(
                 DetectedGame(
                     id=spec.id,
@@ -272,10 +443,41 @@ class GamingService:
                     installed=bool(location),
                     running=any(name.lower() in running for name in spec.exe_names),
                     cover=cover,
-                    appid=spec.appid,
+                    appid=appid,
                     profile=self.profile_for(spec.id),
                 )
             )
+            claimed_ids.add(spec.id)
+            if appid:
+                claimed_appids.add(appid)
+
+        # Discover every other installed Steam game from its app manifest so the
+        # launcher is not limited to the hand-curated KNOWN_GAMES list.
+        for app in manifests:
+            appid = app.appid
+            if appid in claimed_appids:
+                continue
+            if _looks_like_tool(app.name):
+                continue
+            game_id = f"steam:{appid}"
+            if game_id in claimed_ids:
+                continue
+            exes = _find_game_exes(app.folder)
+            main_exe = _pick_main_exe(exes)
+            games.append(
+                DetectedGame(
+                    id=game_id,
+                    name=app.name,
+                    source="Steam",
+                    location=str(main_exe or app.folder),
+                    installed=True,
+                    running=any(exe.name.lower() in running for exe in exes),
+                    cover=_find_cover(app.root, appid),
+                    appid=appid,
+                    profile=self.profile_for(game_id),
+                )
+            )
+            claimed_ids.add(game_id)
 
         for entry in self._load_custom():
             exe = Path(entry["exe"])
@@ -335,7 +537,7 @@ class GamingService:
             raise GamingError(f"cannot save game profiles: {e}") from e
         return profile
 
-    def _load_mode_state(self) -> tuple[bool, str]:
+    def _load_mode_state(self) -> tuple[bool, str, bool]:
         backup_profile = self._optimizer.backup_profile()
         fallback = backup_profile == "GAMING"
         if self.mode_store.exists():
@@ -347,13 +549,16 @@ class GamingService:
             if isinstance(data, dict):
                 profile = str(data.get("profile", "GAMING"))
                 if profile in GAMING_PROFILES:
-                    return bool(data.get("active")), profile
+                    return bool(data.get("active")), profile, bool(data.get("auto"))
                 _quarantine_store(self.mode_store)
-        return fallback, "GAMING"
+        return fallback, "GAMING", False
 
     def _save_mode_state(self, active: bool, profile: str) -> None:
         try:
-            _atomic_write_json(self.mode_store, {"active": active, "profile": profile})
+            _atomic_write_json(
+                self.mode_store,
+                {"active": active, "profile": profile, "auto": self._auto},
+            )
         except OSError as e:
             raise GamingError(f"cannot save gaming mode state: {e}") from e
 
@@ -414,11 +619,23 @@ class GamingService:
 
     # ---------- gaming mode ----------
 
-    def activate(self, *, with_restore_point: bool = True, profile: str = "GAMING") -> ApplyReport:
+    def activate(
+        self,
+        *,
+        with_restore_point: bool = True,
+        profile: str = "GAMING",
+        auto: bool = False,
+        avoid_elevation: bool = False,
+    ) -> ApplyReport:
         if profile not in GAMING_PROFILES:
             raise GamingError(f"unknown gaming profile: {profile}")
-        report = self._optimizer.apply_profile(profile, with_restore_point=with_restore_point)
+        report = self._optimizer.apply_profile(
+            profile,
+            with_restore_point=with_restore_point,
+            avoid_elevation=avoid_elevation,
+        )
         self._active = bool(report.applied)
+        self._auto = bool(auto and self._active)
         partial = bool(report.applied and report.errors)
         if self._active:
             self._active_profile = profile
@@ -438,6 +655,7 @@ class GamingService:
         # A failed revert leaves the GAMING backup in place, so the mode is
         # still on. Only a clean revert (backup removed) turns it off.
         self._active = bool(report.errors)
+        self._auto = False
         partial = bool(report.errors)
         try:
             self._save_mode_state(self._active, self._active_profile)

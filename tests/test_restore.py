@@ -16,17 +16,55 @@ from app.restore import (
 )
 from app.winpaths import POWERSHELL_PATH, PS_UTF8_PREFIX
 
-_B64_RE = re.compile(r"-EncodedCommand['\"]?,\s*'([A-Za-z0-9+/=]+)'")
+_B64_RES = [
+    re.compile(r"-EncodedCommand['\"]?,\s*'([A-Za-z0-9+/=]+)'"),
+    re.compile(r"-EncodedCommand\s+'([A-Za-z0-9+/=]+)'"),
+    re.compile(r"-EncodedCommand\s+([A-Za-z0-9+/=]{20,})"),
+]
+
+
+def _decode_all(args: tuple[str, ...]) -> list[str]:
+    """Return every decoded PowerShell layer, outermost first."""
+    scripts: list[str] = []
+    seen: set[str] = set()
+
+    def collect(text: str) -> None:
+        for pattern in _B64_RES:
+            for match in pattern.finditer(text):
+                token = match.group(1)
+                if token in seen:
+                    continue
+                seen.add(token)
+                try:
+                    decoded = base64.b64decode(token).decode("utf-16-le")
+                except Exception:
+                    continue
+                scripts.append(decoded)
+                collect(decoded)
+
+    if "-EncodedCommand" in args:
+        i = args.index("-EncodedCommand")
+        token = args[i + 1]
+        if token not in seen:
+            seen.add(token)
+            try:
+                decoded = base64.b64decode(token).decode("utf-16-le")
+                scripts.append(decoded)
+                collect(decoded)
+            except Exception:
+                pass
+    collect(" ".join(args))
+    return scripts
 
 
 def _decode(args: tuple[str, ...]) -> str | None:
-    if "-EncodedCommand" in args:
-        i = args.index("-EncodedCommand")
-        return base64.b64decode(args[i + 1]).decode("utf-16-le")
-    match = _B64_RE.search(" ".join(args))
-    if match:
-        return base64.b64decode(match.group(1)).decode("utf-16-le")
-    return None
+    scripts = _decode_all(args)
+
+    # Prefer the innermost script that contains the real restore action.
+    for script in reversed(scripts):
+        if "Checkpoint-Computer" in script or "Enable-ComputerRestore" in script or "Get-ComputerRestorePoint" in script:
+            return script
+    return scripts[-1] if scripts else None
 
 
 class FakeRunner:
@@ -164,9 +202,17 @@ def test_elevated_script_uses_configured_powershell_and_utf8() -> None:
 def test_elevated_script_forwards_child_output_through_result_file() -> None:
     service = RestorePointService()
     script = service._elevated_script("Write-Output 'x'", r"C:\Temp\pcopt_restore_test.out")
-    assert "-RedirectStandardOutput 'C:\\Temp\\pcopt_restore_test.out'" in script
-    assert "-RedirectStandardError 'C:\\Temp\\pcopt_restore_test.err'" in script
+    assert "-RedirectStandardOutput" not in script
+    assert "-RedirectStandardError" not in script
+    assert "Start-Process" in script and "-Verb RunAs" in script
     assert "Get-Content -LiteralPath 'C:\\Temp\\pcopt_restore_test.out' -Raw -Encoding UTF8" in script
+    decoded = _decode(("-Command", script))
+    assert decoded is not None
+    assert any(
+        "[System.IO.File]::WriteAllText('C:\\Temp\\pcopt_restore_test.out'" in layer
+        for layer in _decode_all(("-Command", script))
+    )
+
 
 
 # ---------- create ----------
@@ -280,8 +326,8 @@ def test_non_admin_elevated_output_is_forwarded_to_caller() -> None:
     class RedirectRunner(FakeRunner):
         def run(self, args, timeout):
             joined = " ".join(str(a) for a in args)
-            if "-RedirectStandardOutput $out" in joined or "-RedirectStandardOutput '" in joined:
-                match = re.search(r"-RedirectStandardOutput '([^']+)'", joined)
+            if "Start-Process" in joined and "RunAs" in joined and "Get-Content -LiteralPath" in joined:
+                match = re.search(r"Get-Content -LiteralPath '([^']+)' -Raw -Encoding UTF8", joined)
                 if match:
                     text = "system protection is still disabled"
                     Path(match.group(1)).write_text(text, encoding="utf-8")
