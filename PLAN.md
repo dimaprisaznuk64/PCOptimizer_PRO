@@ -1,7 +1,29 @@
 ﻿# Development Plan
 
 ## Status
-- Auto gaming mode (source-only, uncommitted; version/exe/installer unchanged):
+- Released in v2.3.9 (commits `06bb2cf` + `7c81820`, tag `v2.3.9`, CI
+  Release published with 4 assets; local exe `2.3.9.0` 5,825,437 B sha256
+  `09c79db5…`, portable 56,836,718 B sha256 `d693d3a4…`, installer 41,358,863 B
+  sha256 `c9a1a325…`, src zip; frozen + installed smoke OK, `app_run` silently
+  upgraded 2.3.8.0→2.3.9.0, 24 `v2.3.9_*.png` screenshots refreshed;
+  **1106 passed / 2 skipped in 291.75 s**, `ruff`, `mypy` (129 files),
+  `compileall`, `git diff --check` clean).
+- Steam library scan: `GamingService.detect()` no longer relies on the four
+  hard-coded `KNOWN_GAMES` — new `SteamApp` + `_scan_steam_manifests()` read
+  every `steamapps/appmanifest_*.acf` from all `libraryfolders.vdf` roots
+  (unescape `\\`/`\"`, require the `common/<installdir>` folder), filter out
+  tooling (`_looks_like_tool`: Steamworks redistributables, Proton runtimes,
+  SteamVR, etc.) and add the rest as `id=steam:<appid>` with appid-based
+  `steam://rungameid/` launch, real exe (`_find_game_exes` bounded BFS depth 3,
+  `_pick_main_exe` largest) and cover art. `appid → SteamApp` index is built
+  first so known games use the manifest folder (fixes Dota 2 `dota 2 beta`)
+  with a `steam_folder` fallback for tests. `is_game_running()` also watches
+  generic Steam titles via cached `_steam_exe_targets()` (≥60 s). Live detect on
+  this PC returns 8 installed games. Tests: `tests/test_gaming.py` +6
+  (manifest scan, tool skip, manifest supersedes folder, missing folder, broken
+  manifest, generic running); also repaired the long-broken `tests/test_restore.py`
+  helper via `_decode_all()` (checks every Base64 layer).
+- Auto gaming mode shipped in v2.3.9:
   opt-in setting `auto_gaming_mode` (default off) that applies the GAMING
   profile in the background when a known game is detected and reverts it when
   the game exits.
@@ -28,7 +50,7 @@
     no-op, reconcile keep/revert, game-closed-during-activation race),
     `tests/test_settings_page.py` (persist/live apply/reset) and fixed the
     partial-activate fake for the new `avoid_elevation` kwarg. Verification:
-    **1100 passed / 2 skipped in 174.28 s**; `ruff`, `mypy` (129 files),
+    **1106 passed / 2 skipped in 291.75 s**; `ruff`, `mypy` (129 files),
     `compileall`, `git diff --check` clean.
 - Released in v2.3.8 — one-click verified update install: after a SHA-256
   verified download the Settings page shows «Встановити й перезапустити»; it
