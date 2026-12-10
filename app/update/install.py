@@ -19,6 +19,11 @@ from app.winpaths import POWERSHELL_PATH
 SILENT_ARGS = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
 DEFAULT_WAIT_S = 120
 SCRIPT_NAME = "pcopt_apply_update.ps1"
+# Inno Setup identity: the uninstall key is "<AppId>_is1" and holds
+# InstallLocation, which is the only reliable way to find the freshly
+# installed exe when the install directory differs from the current one.
+APP_ID = "{7B4E2A1C-9D3F-4F6B-A2E8-5C1D0F3A6B21}"
+APP_EXE_NAME = "PCOptimizer_PRO.exe"
 
 
 class InstallError(RuntimeError):
@@ -35,9 +40,17 @@ def build_updater_script(
     pid: int,
     *,
     relaunch: str | Path | None = None,
+    app_id: str | None = None,
+    app_exe: str = APP_EXE_NAME,
     wait_timeout_s: int = DEFAULT_WAIT_S,
 ) -> str:
-    """Return the PowerShell helper that waits for *pid* then installs quietly."""
+    """Return the PowerShell helper that waits for *pid* then installs quietly.
+
+    When *app_id* is given the helper relaunches the exe at the installer's own
+    ``InstallLocation`` (read from the uninstall registry key), so the newly
+    installed build is started even if it lives in a different folder. If that
+    lookup fails it falls back to *relaunch* (the current executable path).
+    """
     installer_text = str(installer)
     if not installer_text.lower().endswith(".exe"):
         raise InstallError("installer must be an .exe file")
@@ -53,8 +66,28 @@ def build_updater_script(
         "if ($proc) { [void]$proc.WaitForExit($timeoutSec * 1000) }",
         f"Start-Process -FilePath {_ps_literal(installer_text)} -ArgumentList {arguments} -Wait",
     ]
+    if app_id is not None or relaunch is not None:
+        lines.append("$launched = $false")
+    if app_id is not None:
+        key = (
+            "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
+            f"{app_id}_is1"
+        )
+        lines += [
+            f"$uninstall = {_ps_literal(key)}",
+            "$location = (Get-ItemProperty -Path $uninstall -ErrorAction SilentlyContinue).InstallLocation",
+            "if ($location) {",
+            f"    $exe = Join-Path $location {_ps_literal(app_exe)}",
+            "    if (Test-Path -LiteralPath $exe) { Start-Process -FilePath $exe; $launched = $true }",
+            "}",
+        ]
     if relaunch is not None:
-        lines.append(f"Start-Process -FilePath {_ps_literal(str(relaunch))}")
+        if app_id is not None:
+            lines.append("if (-not $launched) {")
+            lines.append(f"    Start-Process -FilePath {_ps_literal(str(relaunch))}")
+            lines.append("}")
+        else:
+            lines.append(f"Start-Process -FilePath {_ps_literal(str(relaunch))}")
     return "\r\n".join(lines) + "\r\n"
 
 
@@ -76,6 +109,8 @@ def launch_installer(
     *,
     pid: int,
     relaunch: str | Path | None = None,
+    app_id: str | None = None,
+    app_exe: str = APP_EXE_NAME,
     spawn: Callable[..., Any] | None = None,
     updates_dir: str | Path | None = None,
     wait_timeout_s: int = DEFAULT_WAIT_S,
@@ -95,7 +130,12 @@ def launch_installer(
     resolved = _resolve_within(candidate, root)
 
     script = build_updater_script(
-        resolved, pid, relaunch=relaunch, wait_timeout_s=wait_timeout_s
+        resolved,
+        pid,
+        relaunch=relaunch,
+        app_id=app_id,
+        app_exe=app_exe,
+        wait_timeout_s=wait_timeout_s,
     )
     script_path = updater_script_path(root)
     try:
@@ -128,6 +168,8 @@ def launch_installer(
 
 
 __all__ = [
+    "APP_EXE_NAME",
+    "APP_ID",
     "DEFAULT_WAIT_S",
     "InstallError",
     "SCRIPT_NAME",

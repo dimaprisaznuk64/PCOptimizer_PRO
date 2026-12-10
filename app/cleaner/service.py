@@ -135,14 +135,44 @@ def _summarize(errors: list[str]) -> str | None:
     return f"{head} (+{extra} more)" if extra > 0 else head
 
 
+def _glob_prefix(pattern: str) -> str:
+    """Return the static directory part of a pattern, before the first wildcard."""
+    for i, ch in enumerate(pattern):
+        if ch in "*?[":
+            return os.path.dirname(pattern[:i])
+    return os.path.dirname(pattern)
+
+
 def _expand(paths: Sequence[str]) -> list[str]:
     out: list[str] = []
     for path in paths:
         if any(ch in path for ch in "*?["):
+            # Defense in depth: only expand a wildcard whose static prefix is a
+            # safe, non-root location, so a crafted pattern cannot fan out to a
+            # drive root / protected folder before the per-result safety check.
+            if not is_safe_root(_glob_prefix(path)):
+                continue
             out.extend(glob.glob(path))
         else:
             out.append(path)
     return out
+
+
+def _counted_size(st: os.stat_result, seen: set[tuple[int, int]]) -> int:
+    """Size to charge to 'freed', counting a hardlinked file only once.
+
+    The first member of a hardlink group always still reports ``st_nlink > 1``
+    when it is stat'ed (nothing has been unlinked yet), so the ``seen`` set only
+    ever holds genuinely shared inodes. Later members may already report
+    ``st_nlink == 1`` (an earlier sibling was unlinked) but are still recognised
+    by their surviving ``(st_dev, st_ino)`` key.
+    """
+    key = (st.st_dev, st.st_ino)
+    if getattr(st, "st_nlink", 1) > 1 or key in seen:
+        if key in seen:
+            return 0
+        seen.add(key)
+    return st.st_size
 
 
 def default_targets() -> list[CleanTarget]:
@@ -448,6 +478,7 @@ class CleanerService:
         errors: list[str] = []
         walk_errors: list[str] = []
         refused: list[str] = []
+        seen_hardlinks: set[tuple[int, int]] = set()
         for root in _expand(target.paths):
             if not is_safe_root(root):
                 refused.append(root)
@@ -473,7 +504,7 @@ class CleanerService:
                     skipped += 1
                     errors.append(str(e))
                 else:
-                    freed += st.st_size
+                    freed += _counted_size(st, seen_hardlinks)
                     deleted += 1
                 continue
             empty_dirs: list[str] = []
@@ -507,7 +538,7 @@ class CleanerService:
                         skipped += 1
                         errors.append(str(e))
                     else:
-                        freed += st.st_size
+                        freed += _counted_size(st, seen_hardlinks)
                         deleted += 1
             for dirpath in reversed(empty_dirs):
                 if dirpath != root and not self.whitelist.is_excluded(dirpath):

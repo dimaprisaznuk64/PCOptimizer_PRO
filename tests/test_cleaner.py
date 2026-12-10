@@ -22,7 +22,13 @@ from app.cleaner import (
     make_large_files_target,
     scan_large_files,
 )
-from app.cleaner.service import RECYCLE_BIN_ID, _summarize, is_safe_root
+from app.cleaner.service import (
+    RECYCLE_BIN_ID,
+    _counted_size,
+    _expand,
+    _summarize,
+    is_safe_root,
+)
 from app.i18n import tr
 from app.ui.cleaner import CleanerPage
 
@@ -188,6 +194,51 @@ def test_scan_follows_glob_patterns(tmp_path) -> None:
     result = CleanerService([target]).scan(target)
     assert result.files == 2
     assert result.bytes == 300
+
+
+def test_expand_skips_wildcard_at_drive_root() -> None:
+    drive = os.path.splitdrive(os.path.abspath(os.sep))[0]
+    assert _expand([os.path.join(drive + os.sep, "*.db")]) == []
+    assert _expand(["*"]) == []
+
+
+def test_expand_keeps_safe_glob(tmp_path) -> None:
+    explorer = tmp_path / "Explorer"
+    explorer.mkdir()
+    (explorer / "thumbcache_1.db").write_bytes(b"a")
+    expanded = _expand([str(explorer / "thumbcache_*.db")])
+    assert expanded == [str(explorer / "thumbcache_1.db")]
+
+
+def test_counted_size_dedupes_hardlinks() -> None:
+    import types
+
+    seen: set[tuple[int, int]] = set()
+    # Two stats of the same inode: first still reports nlink>1, second "sees" 1
+    # because the first link was already unlinked.
+    first = types.SimpleNamespace(st_dev=1, st_ino=42, st_nlink=2, st_size=1000)
+    second = types.SimpleNamespace(st_dev=1, st_ino=42, st_nlink=1, st_size=1000)
+    assert _counted_size(first, seen) == 1000  # type: ignore[arg-type]
+    assert _counted_size(second, seen) == 0  # type: ignore[arg-type]
+    unique = types.SimpleNamespace(st_dev=1, st_ino=99, st_nlink=1, st_size=500)
+    assert _counted_size(unique, seen) == 500  # type: ignore[arg-type]
+
+
+@pytest.mark.skipif(not hasattr(os, "link"), reason="hardlinks unsupported")
+def test_clean_counts_hardlinked_file_once(tmp_path) -> None:
+    root = tmp_path / "cache"
+    root.mkdir()
+    original = root / "a.bin"
+    original.write_bytes(b"z" * 4096)
+    try:
+        os.link(original, root / "b.bin")
+    except OSError:
+        pytest.skip("hardlinks not supported on this filesystem")
+    target = CleanTarget("links", "Links", "System", paths=(str(root),))
+    outcome = CleanerService([target]).clean(target)
+    assert outcome.files_deleted == 2
+    assert outcome.freed_bytes == 4096
+    assert list(root.iterdir()) == []
 
 
 def test_default_targets_have_unique_ids_and_recycle_bin() -> None:

@@ -3,6 +3,8 @@ from __future__ import annotations
 import pytest
 
 from app.update.install import (
+    APP_EXE_NAME,
+    APP_ID,
     DEFAULT_WAIT_S,
     SCRIPT_NAME,
     SILENT_ARGS,
@@ -33,6 +35,38 @@ def test_build_updater_script_waits_then_installs(tmp_path) -> None:
         assert f"'{arg}'" in script
     assert "-Wait" in script
     assert "'C:/app/app.exe'" in script
+
+
+def test_build_updater_script_relaunches_installed_location_with_fallback(
+    tmp_path,
+) -> None:
+    _, installer = _installer(tmp_path)
+    script = build_updater_script(
+        installer,
+        7,
+        app_id=APP_ID,
+        app_exe=APP_EXE_NAME,
+        relaunch="C:/old/app.exe",
+    )
+    uninstall = (
+        "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
+        f"{APP_ID}_is1"
+    )
+    assert f"'{uninstall}'" in script
+    assert "InstallLocation" in script
+    assert f"Join-Path $location '{APP_EXE_NAME}'" in script
+    assert "Test-Path -LiteralPath $exe" in script
+    # Falls back to the current exe only when the installed one is missing.
+    assert "if (-not $launched) {" in script
+    assert "'C:/old/app.exe'" in script
+
+
+def test_build_updater_script_app_id_without_relaunch(tmp_path) -> None:
+    _, installer = _installer(tmp_path)
+    script = build_updater_script(installer, 7, app_id=APP_ID)
+    assert "InstallLocation" in script
+    assert "$launched = $false" in script
+    assert "if (-not $launched)" not in script
 
 
 def test_build_updater_script_without_relaunch(tmp_path) -> None:

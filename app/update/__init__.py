@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from .download import UpdateDownloadError, download_installer, installer_path
 from .install import (
+    APP_EXE_NAME,
+    APP_ID,
     InstallError,
     build_updater_script,
     launch_installer,
@@ -19,6 +21,8 @@ from .service import (
 
 __all__ = [
     "API_URL",
+    "APP_EXE_NAME",
+    "APP_ID",
     "InstallError",
     "NOTES_LIMIT",
     "UpdateDownloadError",

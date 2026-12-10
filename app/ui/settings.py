@@ -29,6 +29,8 @@ from app.logs import clear_logs, log_file, read_tail, setup_logging
 from app.monitor.profiles import DEFAULT_PROFILE, PROFILE_KEYS, profile_for
 from app.settings import SettingsError, SettingsService, data_root
 from app.update import (
+    APP_EXE_NAME,
+    APP_ID,
     RELEASES_PAGE,
     InstallError,
     UpdateService,
@@ -983,7 +985,13 @@ class SettingsPage(QWidget):
         if not self._ask_install_confirm():
             return
         try:
-            launch_installer(Path(path), pid=os.getpid(), relaunch=sys.executable)
+            launch_installer(
+                Path(path),
+                pid=os.getpid(),
+                relaunch=sys.executable,
+                app_id=APP_ID,
+                app_exe=APP_EXE_NAME,
+            )
         except (InstallError, OSError) as exc:
             self._set_update_status("set_install_failed", msg=exc)
             return
