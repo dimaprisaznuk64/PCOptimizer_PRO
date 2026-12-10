@@ -1,6 +1,20 @@
 ﻿# Development Plan
 
 ## Status
+- Released in v2.4.0 (commits `c2450ee` + `212da92` + `5b6a07f`, tag `v2.4.0`):
+  cleaner counts hardlinked files once per inode (`_counted_size`), glob
+  expansion refuses patterns whose static prefix is not a safe root, and the
+  one-click updater relaunches the installed app from the registry
+  `InstallLocation` with a `sys.executable` fallback; `CHANGELOG.md` added and
+  README release references refreshed; 24 `v2.4.0_*.png` screenshots regenerated.
+  Verification: **1112 passed / 2 skipped in 241.44 s**; `ruff`, `mypy`
+  (129 files), `compileall`, `git diff --check` clean. CI Release run
+  `48662373985` (`success`); [Release v2.4.0](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.0)
+  has installer (43,487,602 B, sha256 `20168a3b…`) + portable (62,411,047 B,
+  sha256 `0461f3b6…`). Local exe `2.4.0.0` (5,827,112 B, sha256 `5123B1BE…`),
+  portable (54,361,321 B, sha256 `93C81E3D…`), installer (39,910,052 B, sha256
+  `897640D3…`), src zip (9,334,283 B, sha256 `9ED01CAB…`); frozen + installed
+  smoke OK, `app_run` silently upgraded 2.3.9.0→2.4.0.0.
 - Released in v2.3.9 (commits `06bb2cf` + `7c81820`, tag `v2.3.9`, CI
   Release published with 4 assets; local exe `2.3.9.0` 5,825,437 B sha256
   `09c79db5…`, portable 56,836,718 B sha256 `d693d3a4…`, installer 41,358,863 B
@@ -1473,3 +1487,53 @@ root/whitelist/junction guarded.
 - Smoke: frozen exe + installed exe logged `starting PCOptimizer PRO 2.3.7`
   (alive), silent upgrade of `app_run` 2.3.6.0→2.3.7.0 (`installer_exit=0`),
   Desktop shortcut still targets `app_run`. Stale 2.3.6 zip/installer removed.
+
+## Post-v2.3.9 reliability hardening (shipped in v2.4.0)
+
+P0/P1 audit of optimizer/cleaner/restore/startup/gaming/processes found no
+critical or high defects (backup-before-change, exact restore, undo journal
+written before destructive steps, atomic stores, junction/safe-root guards and
+UAC-cancel handling all verified); three small P2/P3 items were fixed:
+
+- **Hardlink accounting** — `app/cleaner/service.py`: `_counted_size(st, seen)`
+  counts a hardlink group once (keyed by `(st_dev, st_ino)`), so the reported
+  freed space is no longer inflated.
+- **Glob defense-in-depth** — `_glob_prefix()` rejects patterns whose static
+  prefix is not `is_safe_root` before any expansion (drive-root or relative
+  wildcards can no longer reach `glob` at all); default targets unaffected.
+- **Updater relaunch** — `app/update/install.py`: after the silent installer the
+  helper reads `HKCU\...\Uninstall\{APP_ID}_is1\InstallLocation` and starts
+  `<InstallLocation>\PCOptimizer_PRO.exe`, falling back to `sys.executable`
+  (`app_id`/`app_exe` injected from `SettingsPage.install_update()`).
+- Docs hardening (R134): new `CHANGELOG.md` (Keep a Changelog + SemVer, real tag
+  dates), README badge/test counts and release references refreshed.
+- Tests +6 (`tests/test_cleaner.py`: drive-root glob skip, safe glob kept,
+  hardlink dedupe, clean counts once — real `os.link` with skip; 
+  `tests/test_update_install.py`: InstallLocation relaunch + fallback,
+  app_id without relaunch).
+
+### Release v2.4.0 (2026-12-11, shipped)
+- Commits `c2450ee` (`fix(cleaner): count hardlinks once, harden globs and
+  updater relaunch`), `212da92` (`docs: add CHANGELOG and refresh README release
+  references`), `5b6a07f` (`chore(release): bump version to 2.4.0 and refresh
+  screenshots`); tag `v2.4.0` pushed.
+- Verification before push: **1112 passed / 2 skipped in 241.44 s**; `ruff`,
+  `mypy` (129 files), `compileall`, `git diff --check` clean.
+- CI: Release run `48662373985` and CI run `48662366413` both `success`.
+  [Release v2.4.0](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.0)
+  with `PCOptimizer_PRO_Setup_2.4.0.exe` (43,487,602 B, sha256
+  `20168a3b7e2c69546a714e93b668ecee0a5fac95729f3b53576c58cc0d4f9dab`) and
+  `PCOptimizer_PRO_2.4.0_portable.zip` (62,411,047 B, sha256
+  `0461f3b6b2b33d167be351f5c6fecec453ed02ecc3886cec46551232fce09b08`).
+- Local artifacts: exe `2.4.0.0` (5,827,112 B, sha256
+  `5123B1BE8957399E8F7AD6B9C907FC6D690638ACBC594FD7BD0A0B068DC1BC0F`), portable
+  `dist\PCOptimizer_PRO_2.4.0_portable.zip` (54,361,321 B, sha256
+  `93C81E3DC8B9C50CD7B4A0D4729BF88F7CAF9778833C5C00624B501DD2E1D8A1`),
+  installer `dist\installer\PCOptimizer_PRO_Setup_2.4.0.exe` (39,910,052 B,
+  ProductVersion 2.4.0, sha256
+  `897640D332E9C1410C39EE9E614431BA77B581758CD1D013857EFE067DB428F9`), src zip
+  `dist\PCOptimizer_PRO_src_v2.4.0.zip` (9,334,283 B, sha256
+  `9ED01CABF853311FA6399D41A9DEA3D01D5DB675D85C2EDA2A6823EE01C2F354`).
+- Smoke: frozen exe and installed exe log `starting PCOptimizer PRO 2.4.0`
+  (alive); silent upgrade `app_run` 2.3.9.0→2.4.0.0 (`installer_exit=0`), Desktop
+  shortcut targets `app_run`. Stale 2.3.9 zip/installer removed.
