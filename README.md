@@ -17,7 +17,7 @@
    <img src="https://img.shields.io/badge/tests-1100%2B%20passed-brightgreen" alt="Tests">
   <a href="https://github.com/dimaprisaznuk64/PCOptimizer_PRO/actions/workflows/ci.yml"><img src="https://github.com/dimaprisaznuk64/PCOptimizer_PRO/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
-  <img src="https://img.shields.io/badge/version-2.3.9-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-2.4.0-blue" alt="Version">
 </p>
 
 Філософія проєкту: **жодних «секретних» реєстрових твіків і вигаданих +FPS**. Кожна зміна системи робиться лише після бекапу і має кнопку відкату; точку відновлення можна створити додатково вручну. Застосунок працює без адмін-прав — UAC запитується точково, лише для конкретних операцій.
@@ -138,7 +138,7 @@
 - Жодних DLL-ін'єкцій, хуків, читання/запису пам'яті процесу або керування грою; безпечно для anti-cheat
 - Обмеження: live CSV може вимагати адмін-прав або групи `Performance Log Users`; HAGS іноді спотворює GPU-таймінги; OpenGL/Vulkan менш точні; у exclusive fullscreen оверлей може бути перекритий — рекомендується borderless/windowed
 
-![FPS/CPU оверлей](docs/screenshots/v2.3.9_overlay.png)
+![FPS/CPU оверлей](docs/screenshots/v2.4.0_overlay.png)
 
 ### Лаунчер ігор
 - Плитки ігор з обкладинками Steam, обране та історія запусків
@@ -256,39 +256,39 @@ main.py
 
 | Дашборд | Монітор системи |
 | --- | --- |
-| ![Дашборд](docs/screenshots/v2.3.9_dashboard.png) | ![Монітор](docs/screenshots/v2.3.9_monitor.png) |
+| ![Дашборд](docs/screenshots/v2.4.0_dashboard.png) | ![Монітор](docs/screenshots/v2.4.0_monitor.png) |
 
 | Центр операцій | Панель температур |
 | --- | --- |
-| ![Операції](docs/screenshots/v2.3.9_operations.png) | ![Температури](docs/screenshots/v2.3.9_temperature.png) |
+| ![Операції](docs/screenshots/v2.4.0_operations.png) | ![Температури](docs/screenshots/v2.4.0_temperature.png) |
 
 | Залізо (Hardware) | GPU-монітор |
 | --- | --- |
-| ![Залізо](docs/screenshots/v2.3.9_hardware.png) | ![GPU](docs/screenshots/v2.3.9_gpu.png) |
+| ![Залізо](docs/screenshots/v2.4.0_hardware.png) | ![GPU](docs/screenshots/v2.4.0_gpu.png) |
 
 | PC Health Score | Чистильник |
 | --- | --- |
-| ![Health](docs/screenshots/v2.3.9_health.png) | ![Чистильник](docs/screenshots/v2.3.9_cleaner.png) |
+| ![Health](docs/screenshots/v2.4.0_health.png) | ![Чистильник](docs/screenshots/v2.4.0_cleaner.png) |
 
 | Ігровий режим | Лаунчер ігор |
 | --- | --- |
-| ![Gaming](docs/screenshots/v2.3.9_gaming.png) | ![Лаунчер](docs/screenshots/v2.3.9_launcher.png) |
+| ![Gaming](docs/screenshots/v2.4.0_gaming.png) | ![Лаунчер](docs/screenshots/v2.4.0_launcher.png) |
 
 | Бенчмарки | Мережа |
 | --- | --- |
-| ![Бенчмарки](docs/screenshots/v2.3.9_benchmarks.png) | ![Мережа](docs/screenshots/v2.3.9_network.png) |
+| ![Бенчмарки](docs/screenshots/v2.4.0_benchmarks.png) | ![Мережа](docs/screenshots/v2.4.0_network.png) |
 
 | Діагностика | Диски та сховище |
 | --- | --- |
-| ![Діагностика](docs/screenshots/v2.3.9_diagnostics.png) | ![Диски](docs/screenshots/v2.3.9_disk.png) |
+| ![Діагностика](docs/screenshots/v2.4.0_diagnostics.png) | ![Диски](docs/screenshots/v2.4.0_disk.png) |
 
 | Панель температур | Бенчмарк заліза |
 | --- | --- |
-| ![Температури](docs/screenshots/v2.3.9_temperature.png) | ![Бенчмарк заліза](docs/screenshots/v2.3.9_hardware_benchmark.png) |
+| ![Температури](docs/screenshots/v2.4.0_temperature.png) | ![Бенчмарк заліза](docs/screenshots/v2.4.0_hardware_benchmark.png) |
 
 | Центр експорту | Драйвери |
 | --- | --- |
-| ![Експорт](docs/screenshots/v2.3.9_export_center.png) | ![Драйвери](docs/screenshots/v2.3.9_drivers.png) |
+| ![Експорт](docs/screenshots/v2.4.0_export_center.png) | ![Драйвери](docs/screenshots/v2.4.0_drivers.png) |
 
 Решта сторінок (Процеси, Автозавантаження, Оптимізатор, Історія продуктивності, Звіт системи, Налаштування): [docs/screenshots](docs/screenshots)
 
@@ -314,16 +314,16 @@ main.py
 
 ## Встановлення
 
-**Варіант 1 — інсталятор.** Запустити `PCOptimizer_PRO_Setup_2.3.9.exe`.
+**Варіант 1 — інсталятор.** Запустити `PCOptimizer_PRO_Setup_2.4.0.exe`.
 Встановлюється для поточного користувача (без прав адміністратора), мови EN/UA, створює ярлики та деінсталятор.
 
 > Якщо Windows показує «Windows protected your PC» (SmartScreen) — це нормально для непідписаних програм: **More info → Run anyway**. Так само деякі антивіруси можуть хибно реагувати на PyInstaller-збірки.
 
-**Варіант 2 — портативно.** Розпакувати `PCOptimizer_PRO_2.3.9_portable.zip` і запустити `PCOptimizer_PRO.exe` у корені архіву. Нічого не встановлюється.
+**Варіант 2 — портативно.** Розпакувати `PCOptimizer_PRO_2.4.0_portable.zip` і запустити `PCOptimizer_PRO.exe` у корені архіву. Нічого не встановлюється.
 
 Готові збірки — у розділі [Releases](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases).
 
-Актуальний реліз — [v2.3.9](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.3.9)
+Актуальний реліз — [v2.4.0](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.0)
 (CI Release run `46197569218`, `success`). SHA-256 асетів: інсталятор
 `f4481ad30ae08e5f926dbbeade781bfff95150c1469ba8dd853d569b08d909b6`,
 портативна збірка `744ec8fbc09cbf9101f2f89779007005373375fab0ff3395ad80c1a6844a099c`.
