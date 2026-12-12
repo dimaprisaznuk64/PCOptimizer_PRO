@@ -27,7 +27,6 @@ jobs:
 
       - name: Mypy
         run: python -m mypy app
-        continue-on-error: true
 
       - name: Pytest
         env:

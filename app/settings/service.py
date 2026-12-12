@@ -112,15 +112,30 @@ def _atomic_copytree(src: Path, dst: Path) -> None:
     """Stage a directory copy, then swap it in atomically."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(f".{dst.name}.{os.getpid()}.tmp")
+    backup = dst.with_name(f".{dst.name}.{os.getpid()}.bak")
     if tmp.exists():
         shutil.rmtree(tmp)
+    if backup.exists():
+        shutil.rmtree(backup)
     try:
         shutil.copytree(src, tmp, dirs_exist_ok=True)
         if dst.exists():
-            shutil.rmtree(dst)
-        tmp.replace(dst)
+            os.replace(dst, backup)
+        try:
+            os.replace(tmp, dst)
+        except OSError:
+            if backup.exists() and not dst.exists():
+                os.replace(backup, dst)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup, ignore_errors=True)
     except OSError:
         shutil.rmtree(tmp, ignore_errors=True)
+        if backup.exists() and not dst.exists():
+            try:
+                os.replace(backup, dst)
+            except OSError:
+                pass
         raise
 
 

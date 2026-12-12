@@ -30,10 +30,13 @@ def test_build_updater_script_waits_then_installs(tmp_path) -> None:
     assert "$targetPid = 4242" in script
     assert "$timeoutSec = 30" in script
     assert "$proc.WaitForExit($timeoutSec * 1000)" in script
+    assert "Get-Process -Id $targetPid" in script
+    assert "exit 124" in script
     assert f"'{installer}'" in script
     for arg in SILENT_ARGS:
         assert f"'{arg}'" in script
-    assert "-Wait" in script
+    assert "-Wait -PassThru" in script
+    assert "ExitCode" in script
     assert "'C:/app/app.exe'" in script
 
 

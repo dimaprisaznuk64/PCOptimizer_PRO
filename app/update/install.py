@@ -59,12 +59,20 @@ def build_updater_script(
     arguments = ", ".join(_ps_literal(arg) for arg in SILENT_ARGS)
     timeout = max(1, int(wait_timeout_s))
     lines = [
-        "$ErrorActionPreference = 'SilentlyContinue'",
+        "$ErrorActionPreference = 'Stop'",
         f"$targetPid = {pid}",
         f"$timeoutSec = {timeout}",
         "$proc = Get-Process -Id $targetPid -ErrorAction SilentlyContinue",
-        "if ($proc) { [void]$proc.WaitForExit($timeoutSec * 1000) }",
-        f"Start-Process -FilePath {_ps_literal(installer_text)} -ArgumentList {arguments} -Wait",
+        "if ($proc) {",
+        "    $null = $proc.WaitForExit($timeoutSec * 1000)",
+        "    $stillRunning = Get-Process -Id $targetPid -ErrorAction SilentlyContinue",
+        "    if ($stillRunning) { exit 124 }",
+        "}",
+        f"$p = Start-Process -FilePath {_ps_literal(installer_text)} -ArgumentList {arguments} -Wait -PassThru",
+        "if ($null -eq $p -or $p.ExitCode -ne 0) {",
+        "    $code = if ($null -eq $p) { 1 } else { [int]$p.ExitCode }",
+        "    exit $code",
+        "}",
     ]
     if app_id is not None or relaunch is not None:
         lines.append("$launched = $false")
