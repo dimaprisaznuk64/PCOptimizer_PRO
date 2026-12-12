@@ -1579,7 +1579,9 @@ UAC-cancel handling all verified); three small P2/P3 items were fixed:
   `5102b441969f59da7bb39b8615dc921ef396ac6e1cb1e70d92747cf0b55693b6`),
   installer `dist\installer\PCOptimizer_PRO_Setup_2.4.1.exe` (39,918,245 B,
   ProductVersion 2.4.1, sha256
-  `a05ca217ddf36c94664f2d200a1ec1fd42f9447637e65487e1c5ada0465bbfd0`).
+  `a05ca217ddf36c94664f2d200a1ec1fd42f9447637e65487e1c5ada0465bbfd0`), src zip
+  `dist\PCOptimizer_PRO_src_v2.4.1.zip` (9,337,769 B, 326 entries, sha256
+  `9cf7b353d3fbfbb030a9f77dc6a799a83772208890a4daff243df2fcaac8b0c2`).
 - Smoke: installed exe (app_run) alive, log `starting PCOptimizer PRO 2.4.1`;
   silent upgrade `app_run` 2.4.0.0→2.4.1.0 (`installer_exit=0`), Desktop shortcut
   still targets `app_run`. Stale 2.4.0 zip/installer/src removed from `dist/`;
