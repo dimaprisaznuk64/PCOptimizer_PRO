@@ -1,6 +1,17 @@
 ﻿# Development Plan
 
 ## Status
+- Test teardown abort **fixed** (post-v2.4.1, source-only): the full single-pass
+  suite is now deterministically green — **1114 passed / 2 skipped**, exit 0,
+  empty stderr (verified twice with `-p no:faulthandler` and once CI-like
+  `python -m pytest tests -q --no-header`). Root cause: `test_all_pages_build_and_switch`
+  and `test_page_hosts_scroll_instead_of_squashing_controls` called
+  `pages.build_pages(SettingsService())` only to get page keys and dropped the
+  resulting 23 parentless pages; when the GC freed them while the MainWindow's
+  WMI/PowerShell/QThread tasks were still running, a native access violation
+  aborted the process inside `stop_all` (`QThread.wait`). Fix: both tests take
+  the key list from `app.ui.sidebar.NAV_KEYS` and no longer construct throwaway
+  page trees. `ruff`, `mypy` (129 files), `compileall`, `git diff --check` clean.
 - Released in v2.4.1 (commits `ec1546e` + `b95252a` + `6e11412`, tag `v2.4.1`):
   the detached update helper no longer launches the app when the old process
   misses the timeout and no longer relaunches after a non-zero installer exit;

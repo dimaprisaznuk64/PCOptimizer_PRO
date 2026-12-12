@@ -8,8 +8,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QPushButton, QScrollArea
 
 from app.settings import SettingsService
-from app.ui import pages
 from app.ui.main_window import MainWindow
+from app.ui.sidebar import NAV_KEYS
 
 
 def _ensure_app() -> QApplication:
@@ -54,7 +54,7 @@ def test_all_pages_build_and_switch(qapp) -> None:
     mw = MainWindow(SettingsService())
     mw.resize(1024, 640)
     mw.show()
-    for key, _ in pages.build_pages(SettingsService()):
+    for key, _ in NAV_KEYS:
         mw.show_page(key)
         qapp.processEvents()
 
@@ -63,7 +63,7 @@ def test_page_hosts_scroll_instead_of_squashing_controls(qapp) -> None:
     mw = MainWindow(SettingsService())
     mw.resize(1024, 640)
     mw.show()
-    for key, _ in pages.build_pages(SettingsService()):
+    for key, _ in NAV_KEYS:
         host = mw.stack.widget(mw._index_by_key[key])
         scroll = host.findChild(QScrollArea, "pageScroll")
         assert scroll is not None
