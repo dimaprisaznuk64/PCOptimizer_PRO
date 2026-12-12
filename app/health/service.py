@@ -8,6 +8,7 @@ from app.cleaner.service import RECYCLE_BIN_ID
 from app.disk import DiskAnalyzer
 from app.optimizer import OptimizerService
 from app.sensors import SensorManager
+from app.sensors.temperature_names import KIND_BOARD, KIND_CPU, KIND_SYSTEM, temperature_kind
 from app.startup import StartupService
 
 JUNK_WARNING = 1 * 1024**3
@@ -191,11 +192,16 @@ class HealthService:
 
     @staticmethod
     def _max_temperature(snapshot):
-        """Hottest ACPI zone; Windows exposes system/skin sensors, not guaranteed CPU."""
+        """Hottest CPU/board/system zone; GPU readings are scored separately."""
         thermal = snapshot.thermal
         if thermal is None or not thermal.temperatures:
             return None
-        return max(value for _name, value in thermal.temperatures)
+        values = [
+            value
+            for name, value in thermal.temperatures
+            if temperature_kind(name) in (KIND_CPU, KIND_BOARD, KIND_SYSTEM)
+        ]
+        return max(values) if values else None
 
     def _check_disks(self, findings: list[Finding], errors: list[str]) -> None:
         try:

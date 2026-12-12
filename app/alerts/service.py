@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from app.sensors.temperature_names import KIND_BOARD, KIND_CPU, KIND_SYSTEM, temperature_kind
 from app.sensors.types import Snapshot
 
 TEMP_CPU_C = 90.0
@@ -32,10 +33,21 @@ class UsageAlert:
 
 
 def max_cpu_thermal(snapshot: Snapshot) -> tuple[float, str] | None:
-    """Hottest ACPI thermal zone (CPU/system) as ``(celsius, source)`` or ``None``."""
+    """Hottest CPU/board/system thermal zone as ``(celsius, source)`` or ``None``.
+
+    GPU-only zones (e.g. a lone LHM "gpu" sensor) are excluded: GPU overheat is
+    handled by :func:`max_gpu_thermal`, so CPU alerts must not fire on them.
+    """
     if snapshot.thermal is None or not snapshot.thermal.temperatures:
         return None
-    return max(((value, name) for name, value in snapshot.thermal.temperatures), key=lambda i: i[0])
+    readings = [
+        (value, name)
+        for name, value in snapshot.thermal.temperatures
+        if temperature_kind(name) in (KIND_CPU, KIND_BOARD, KIND_SYSTEM)
+    ]
+    if not readings:
+        return None
+    return max(readings, key=lambda i: i[0])
 
 
 def max_gpu_thermal(snapshot: Snapshot) -> tuple[float, str] | None:

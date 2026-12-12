@@ -87,6 +87,12 @@ def test_max_gpu_thermal_ignores_cpu_zones() -> None:
     assert max_gpu_thermal(snap) == (75.0, "RTX")
 
 
+def test_max_cpu_thermal_ignores_gpu_zones_inside_thermal() -> None:
+    # LHM on some desktops exposes only a GPU sensor inside the thermal block.
+    snap = _snap(thermal=[("gpu", 96.0)])
+    assert max_cpu_thermal(snap) is None
+
+
 def test_max_cpu_thermal_none_without_zones() -> None:
     snap = _snap(gpus=[GpuStat(0, "RTX", 30.0, 1, 2, temperature=75.0)])
     assert max_cpu_thermal(snap) is None

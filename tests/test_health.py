@@ -739,3 +739,14 @@ def test_health_page_action_column_fits_its_buttons(qapp) -> None:
         assert button.width() >= hint.width(), "button label would be clipped horizontally"
         assert button.height() >= hint.height(), "button label would be clipped vertically"
         assert table.rowHeight(row) >= button.height(), "row too short for the button"
+
+
+def test_max_temperature_ignores_gpu_zones() -> None:
+    gpu_only = Snapshot(ts=0.0, thermal=ThermalStat(source="test", temperatures=(("gpu", 96.0),)))
+    assert HealthService._max_temperature(gpu_only) is None
+
+    mixed = Snapshot(
+        ts=0.0,
+        thermal=ThermalStat(source="test", temperatures=(("gpu", 96.0), ("cpu", 71.0))),
+    )
+    assert HealthService._max_temperature(mixed) == 71.0
