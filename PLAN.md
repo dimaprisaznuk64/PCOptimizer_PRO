@@ -1,6 +1,26 @@
 ﻿# Development Plan
 
 ## Status
+- Released in v2.4.1 (commits `ec1546e` + `b95252a` + `6e11412`, tag `v2.4.1`):
+  the detached update helper no longer launches the app when the old process
+  misses the timeout and no longer relaunches after a non-zero installer exit;
+  settings migration swaps the data directory atomically with backup/rollback;
+  GPU-only thermal zones are no longer read as a CPU overheat by health/alerts;
+  CI `mypy` is blocking (no `continue-on-error`). Verification: per-file
+  aggregation **1110 passed + 2 skipped = 1112**; `ruff`, `mypy` (129 files),
+  `compileall`, `git diff --check` clean. A single full-suite run aborts
+  natively in the teardown after
+  `tests/test_layout_geometry.py::test_all_pages_build_and_switch` (`stop_all` →
+  `QThread.wait` while WMI/PowerShell/walk tasks run) — reproduced identically
+  on a clean v2.4.0 (`445a603`) worktree, so it is the documented
+  environmental psutil/COM/Qt crash, not a v2.4.1 regression; all four tests in
+  that file pass (the 4th runs green in isolation). GitHub
+  [Release v2.4.1](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.1)
+  published 2026-12-12 with 4 assets. Local exe `2.4.1.0` (5,827,989 B, sha256
+  `4e4b1e99…`), portable (54,361,700 B, sha256 `5102b441…`), installer
+  (39,918,245 B, ProductVersion 2.4.1, sha256 `a05ca217…`); frozen + installed
+  smoke OK, `app_run` silently upgraded 2.4.0.0→2.4.1.0, stale 2.4.0 artifacts
+  removed from `dist/`.
 - Released in v2.4.0 (commits `c2450ee` + `212da92` + `5b6a07f`, tag `v2.4.0`):
   cleaner counts hardlinked files once per inode (`_counted_size`), glob
   expansion refuses patterns whose static prefix is not a safe root, and the
@@ -1537,3 +1557,30 @@ UAC-cancel handling all verified); three small P2/P3 items were fixed:
 - Smoke: frozen exe and installed exe log `starting PCOptimizer PRO 2.4.0`
   (alive); silent upgrade `app_run` 2.3.9.0→2.4.0.0 (`installer_exit=0`), Desktop
   shortcut targets `app_run`. Stale 2.3.9 zip/installer removed.
+
+### Release v2.4.1 (2026-12-12, shipped)
+- Commits `ec1546e` (`fix(update): abort helper on installer timeout/failure`),
+  `b95252a` (`fix(health): ignore gpu-only thermal readings`), `6e11412`
+  (`chore(release): bump version to 2.4.1`); tag `v2.4.1` pushed; GitHub
+  [Release v2.4.1](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.1)
+  published with 4 assets (CI Release workflow `success`).
+- Other fixes shipped in the same tag (see `CHANGELOG.md` `[2.4.1]`): atomic
+  directory swap for settings migration with backup/rollback, and blocking
+  `mypy` in CI.
+- Verification: per-file suite aggregation **1110 passed + 2 skipped = 1112**;
+  `ruff check .` clean, `mypy app` Success (129 files), `compileall`,
+  `git diff --check` clean. Full-suite teardown native abort is environmental —
+  reproduced on a clean v2.4.0 worktree (`445a603`); all 4 layout-geometry tests
+  pass (crash happens in teardown, after the assertions).
+- Local artifacts: exe `2.4.1.0` (`dist\PCOptimizer_PRO\PCOptimizer_PRO.exe`,
+  5,827,989 B, sha256
+  `4e4b1e99f41a6a659e7e8cba860df1c6ec3327f960ac571ba2e2455f1b6bf266`), portable
+  `dist\PCOptimizer_PRO_2.4.1_portable.zip` (54,361,700 B, sha256
+  `5102b441969f59da7bb39b8615dc921ef396ac6e1cb1e70d92747cf0b55693b6`),
+  installer `dist\installer\PCOptimizer_PRO_Setup_2.4.1.exe` (39,918,245 B,
+  ProductVersion 2.4.1, sha256
+  `a05ca217ddf36c94664f2d200a1ec1fd42f9447637e65487e1c5ada0465bbfd0`).
+- Smoke: installed exe (app_run) alive, log `starting PCOptimizer PRO 2.4.1`;
+  silent upgrade `app_run` 2.4.0.0→2.4.1.0 (`installer_exit=0`), Desktop shortcut
+  still targets `app_run`. Stale 2.4.0 zip/installer/src removed from `dist/`;
+  README badge/install filenames refreshed to 2.4.1.

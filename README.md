@@ -17,7 +17,7 @@
    <img src="https://img.shields.io/badge/tests-1112%20passed-brightgreen" alt="Tests">
   <a href="https://github.com/dimaprisaznuk64/PCOptimizer_PRO/actions/workflows/ci.yml"><img src="https://github.com/dimaprisaznuk64/PCOptimizer_PRO/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
-  <img src="https://img.shields.io/badge/version-2.4.0-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-2.4.1-blue" alt="Version">
 </p>
 
 Філософія проєкту: **жодних «секретних» реєстрових твіків і вигаданих +FPS**. Кожна зміна системи робиться лише після бекапу і має кнопку відкату; точку відновлення можна створити додатково вручну. Застосунок працює без адмін-прав — UAC запитується точково, лише для конкретних операцій.
@@ -314,19 +314,18 @@ main.py
 
 ## Встановлення
 
-**Варіант 1 — інсталятор.** Запустити `PCOptimizer_PRO_Setup_2.4.0.exe`.
+**Варіант 1 — інсталятор.** Запустити `PCOptimizer_PRO_Setup_2.4.1.exe`.
 Встановлюється для поточного користувача (без прав адміністратора), мови EN/UA, створює ярлики та деінсталятор.
 
 > Якщо Windows показує «Windows protected your PC» (SmartScreen) — це нормально для непідписаних програм: **More info → Run anyway**. Так само деякі антивіруси можуть хибно реагувати на PyInstaller-збірки.
 
-**Варіант 2 — портативно.** Розпакувати `PCOptimizer_PRO_2.4.0_portable.zip` і запустити `PCOptimizer_PRO.exe` у корені архіву. Нічого не встановлюється.
+**Варіант 2 — портативно.** Розпакувати `PCOptimizer_PRO_2.4.1_portable.zip` і запустити `PCOptimizer_PRO.exe` у корені архіву. Нічого не встановлюється.
 
 Готові збірки — у розділі [Releases](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases).
 
 Актуальний реліз — [v2.4.1](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.1)
-(CI Release run `46197569218`, `success`). SHA-256 асетів: інсталятор
-`f4481ad30ae08e5f926dbbeade781bfff95150c1469ba8dd853d569b08d909b6`,
-портативна збірка `744ec8fbc09cbf9101f2f89779007005373375fab0ff3395ad80c1a6844a099c`.
+(CI Release workflow — `success`). Розміри та SHA-256 асетів наведено на сторінці релізу
+(«Assets» → контрольні суми).
 
 ## Запуск з джерел
 
