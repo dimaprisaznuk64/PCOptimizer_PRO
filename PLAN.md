@@ -11,7 +11,16 @@
   all non-blank) and the v2.4.1 set removed. Final checks: **1114 passed /
   2 skipped in 210 s**, `ruff` clean, `mypy` Success (129 files), `compileall`
   and `git diff --check` clean (CRLF warnings only).
-- Test teardown abort **fixed** (post-v2.4.1, source-only): the full single-pass
+  Build: PyInstaller exe **2.4.2.0** (5,827,988 B), portable
+  `dist\PCOptimizer_PRO_2.4.2_portable.zip` (54,362,041 B, sha256
+  `8ECBFB31...`), installer `dist\installer\PCOptimizer_PRO_Setup_2.4.2.exe`
+  (39,927,611 B, sha256 `326B66C4...`), source zip (9,695,039 B); frozen and
+  installed smoke tests log `starting PCOptimizer PRO 2.4.2`; silent upgrade
+  `app_run` 2.4.1.0 -> **2.4.2.0** (installer exit 0, desktop shortcut points
+  at `app_run`); stale 2.4.1 artifacts removed. CI Release run **49033223384**
+  success; GitHub Release v2.4.2 published with installer (sha256
+  `f32c9789...`) and portable (sha256 `3429c814...`).
+- Test teardown abort **fixed** (shipped in v2.4.2): the full single-pass
   suite is now deterministically green — **1114 passed / 2 skipped**, exit 0,
   empty stderr (verified twice with `-p no:faulthandler` and once CI-like
   `python -m pytest tests -q --no-header`). Root cause: `test_all_pages_build_and_switch`
@@ -35,7 +44,8 @@
   `QThread.wait` while WMI/PowerShell/walk tasks run) — reproduced identically
   on a clean v2.4.0 (`445a603`) worktree, so it is the documented
   environmental psutil/COM/Qt crash, not a v2.4.1 regression; all four tests in
-  that file pass (the 4th runs green in isolation). GitHub
+  that file pass (the 4th runs green in isolation). The teardown abort was later
+  root-caused and fixed in v2.4.2 (see the first entry). GitHub
   [Release v2.4.1](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.1)
   published 2026-12-12 with 4 assets. Local exe `2.4.1.0` (5,827,989 B, sha256
   `4e4b1e99…`), portable (54,361,700 B, sha256 `5102b441…`), installer
