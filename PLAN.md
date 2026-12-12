@@ -1,6 +1,16 @@
 ﻿# Development Plan
 
 ## Status
+- Released in v2.4.2 (tag `v2.4.2`): test-teardown abort fix from the entry above
+  shipped as a patch release. Version bumped in `app/__init__.py`,
+  `assets/version_info.txt` (filevers/prodvers/StringStruct 2.4.2.0),
+  `installer/PCOptimizer_PRO.iss`, EN/UA `sidebar_user_sub` (was stale at
+  v2.4.0), README badge/install commands/release link and `docs/landing.html`;
+  CHANGELOG gained a `[2.4.2]` section. 24 offscreen 1440x860 screenshots
+  regenerated as `docs/screenshots/v2.4.2_*.png` (23 pages + 300x156 overlay;
+  all non-blank) and the v2.4.1 set removed. Final checks: **1114 passed /
+  2 skipped in 210 s**, `ruff` clean, `mypy` Success (129 files), `compileall`
+  and `git diff --check` clean (CRLF warnings only).
 - Test teardown abort **fixed** (post-v2.4.1, source-only): the full single-pass
   suite is now deterministically green — **1114 passed / 2 skipped**, exit 0,
   empty stderr (verified twice with `-p no:faulthandler` and once CI-like
