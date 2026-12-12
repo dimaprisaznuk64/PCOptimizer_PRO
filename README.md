@@ -138,7 +138,7 @@
 - Жодних DLL-ін'єкцій, хуків, читання/запису пам'яті процесу або керування грою; безпечно для anti-cheat
 - Обмеження: live CSV може вимагати адмін-прав або групи `Performance Log Users`; HAGS іноді спотворює GPU-таймінги; OpenGL/Vulkan менш точні; у exclusive fullscreen оверлей може бути перекритий — рекомендується borderless/windowed
 
-![FPS/CPU оверлей](docs/screenshots/v2.4.0_overlay.png)
+![FPS/CPU оверлей](docs/screenshots/v2.4.1_overlay.png)
 
 ### Лаунчер ігор
 - Плитки ігор з обкладинками Steam, обране та історія запусків
@@ -256,39 +256,39 @@ main.py
 
 | Дашборд | Монітор системи |
 | --- | --- |
-| ![Дашборд](docs/screenshots/v2.4.0_dashboard.png) | ![Монітор](docs/screenshots/v2.4.0_monitor.png) |
+| ![Дашборд](docs/screenshots/v2.4.1_dashboard.png) | ![Монітор](docs/screenshots/v2.4.1_monitor.png) |
 
 | Центр операцій | Панель температур |
 | --- | --- |
-| ![Операції](docs/screenshots/v2.4.0_operations.png) | ![Температури](docs/screenshots/v2.4.0_temperature.png) |
+| ![Операції](docs/screenshots/v2.4.1_operations.png) | ![Температури](docs/screenshots/v2.4.1_temperature.png) |
 
 | Залізо (Hardware) | GPU-монітор |
 | --- | --- |
-| ![Залізо](docs/screenshots/v2.4.0_hardware.png) | ![GPU](docs/screenshots/v2.4.0_gpu.png) |
+| ![Залізо](docs/screenshots/v2.4.1_hardware.png) | ![GPU](docs/screenshots/v2.4.1_gpu.png) |
 
 | PC Health Score | Чистильник |
 | --- | --- |
-| ![Health](docs/screenshots/v2.4.0_health.png) | ![Чистильник](docs/screenshots/v2.4.0_cleaner.png) |
+| ![Health](docs/screenshots/v2.4.1_health.png) | ![Чистильник](docs/screenshots/v2.4.1_cleaner.png) |
 
 | Ігровий режим | Лаунчер ігор |
 | --- | --- |
-| ![Gaming](docs/screenshots/v2.4.0_gaming.png) | ![Лаунчер](docs/screenshots/v2.4.0_launcher.png) |
+| ![Gaming](docs/screenshots/v2.4.1_gaming.png) | ![Лаунчер](docs/screenshots/v2.4.1_launcher.png) |
 
 | Бенчмарки | Мережа |
 | --- | --- |
-| ![Бенчмарки](docs/screenshots/v2.4.0_benchmarks.png) | ![Мережа](docs/screenshots/v2.4.0_network.png) |
+| ![Бенчмарки](docs/screenshots/v2.4.1_benchmarks.png) | ![Мережа](docs/screenshots/v2.4.1_network.png) |
 
 | Діагностика | Диски та сховище |
 | --- | --- |
-| ![Діагностика](docs/screenshots/v2.4.0_diagnostics.png) | ![Диски](docs/screenshots/v2.4.0_disk.png) |
+| ![Діагностика](docs/screenshots/v2.4.1_diagnostics.png) | ![Диски](docs/screenshots/v2.4.1_disk.png) |
 
 | Панель температур | Бенчмарк заліза |
 | --- | --- |
-| ![Температури](docs/screenshots/v2.4.0_temperature.png) | ![Бенчмарк заліза](docs/screenshots/v2.4.0_hardware_benchmark.png) |
+| ![Температури](docs/screenshots/v2.4.1_temperature.png) | ![Бенчмарк заліза](docs/screenshots/v2.4.1_hardware_benchmark.png) |
 
 | Центр експорту | Драйвери |
 | --- | --- |
-| ![Експорт](docs/screenshots/v2.4.0_export_center.png) | ![Драйвери](docs/screenshots/v2.4.0_drivers.png) |
+| ![Експорт](docs/screenshots/v2.4.1_export_center.png) | ![Драйвери](docs/screenshots/v2.4.1_drivers.png) |
 
 Решта сторінок (Процеси, Автозавантаження, Оптимізатор, Історія продуктивності, Звіт системи, Налаштування): [docs/screenshots](docs/screenshots)
 
@@ -323,7 +323,7 @@ main.py
 
 Готові збірки — у розділі [Releases](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases).
 
-Актуальний реліз — [v2.4.0](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.0)
+Актуальний реліз — [v2.4.1](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.1)
 (CI Release run `46197569218`, `success`). SHA-256 асетів: інсталятор
 `f4481ad30ae08e5f926dbbeade781bfff95150c1469ba8dd853d569b08d909b6`,
 портативна збірка `744ec8fbc09cbf9101f2f89779007005373375fab0ff3395ad80c1a6844a099c`.
