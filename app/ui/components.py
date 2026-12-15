@@ -68,9 +68,7 @@ from .theme import (
     WARN,
     _mix,
     card_shadow,
-    hud_brackets,
     ls,
-    set_mono,
 )
 
 # Chart series palette. Colours are deliberately distinct and match the
@@ -209,12 +207,11 @@ class CardTitleLabel(QLabel):
     """
 
     def __init__(self, text: str = "", accent: str = ACCENT, parent: QWidget | None = None) -> None:
-        super().__init__(text.upper(), parent)
+        super().__init__(text, parent)
         self.setObjectName("cardTitle")
         self._accent = accent
         self.setWordWrap(True)
         self.setContentsMargins(0, 0, 0, 0)
-        set_mono(self, spacing_pct=14.0)
 
     def set_accent(self, accent: str) -> None:
         self._accent = accent
@@ -309,15 +306,7 @@ class _Ring(QWidget):
         # for the threshold marker (see _paint_threshold).
         color = QColor(self._color)
 
-        # Soft outer glow
-        glow = QColor(color)
-        glow.setAlpha(40)
-        wide = QPen(glow, thickness + 8)
-        wide.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(wide)
-        painter.drawArc(rect, 90 * 16, span)
-
-        # Sharp foreground arc
+        # Flat foreground arc (no neon glow).
         arc = QPen(color, thickness)
         arc.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(arc)
@@ -353,7 +342,6 @@ class RingCard(QFrame):
         self.setMinimumWidth(0)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self._shadow = card_shadow(self)
-        hud_brackets(self)
         self._shadow_anim = QPropertyAnimation(self._shadow, b"blurRadius", self)
         self._shadow_anim.setDuration(MOTION_BASE)
         self._shadow_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -363,8 +351,7 @@ class RingCard(QFrame):
         # "random" accent border on the card.
         self.setProperty("hot", False)
         self.setStyleSheet(
-            f"QFrame#card {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
-            f"stop:0 {_mix(PANEL, TEXT, 0.035)}, stop:1 {PANEL}); "
+            f"QFrame#card {{ background: {PANEL}; "
             f"border: 1px solid {BORDER}; border-radius: {RADIUS_LG}px; }} "
             f"QFrame#card[hot=\"true\"] {{ border-color: {ACCENT}; }}"
         )
@@ -515,10 +502,8 @@ class PerfChart(QFrame):
         super().__init__(parent)
         self.setObjectName("card")
         card_shadow(self)
-        hud_brackets(self)
         self.setStyleSheet(
-            f"QFrame#card {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
-            f"stop:0 {_mix(PANEL, TEXT, 0.035)}, stop:1 {PANEL}); "
+            f"QFrame#card {{ background: {PANEL}; "
             f"border: 1px solid {BORDER}; border-radius: {RADIUS_LG}px; }} "
             f"QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
         )
@@ -1228,7 +1213,6 @@ class GaugeCard(QFrame):
         self.setMinimumWidth(0)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         card_shadow(self)
-        hud_brackets(self)
         row = QHBoxLayout(self)
         row.setContentsMargins(CARD_PADDING, CARD_PADDING, SPACING_LG, SPACING_LG)
         row.setSpacing(SPACING_MD)
@@ -1316,7 +1300,6 @@ class LoadCard(QFrame):
         self.setMinimumWidth(0)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         card_shadow(self)
-        hud_brackets(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(CARD_PADDING, CARD_PADDING, CARD_PADDING, CARD_PADDING)
         layout.setSpacing(CARD_SPACING)
@@ -1513,7 +1496,6 @@ class MetricCard(QFrame):
         self.setMinimumWidth(0)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         card_shadow(self)
-        hud_brackets(self)
         self._color = color
 
         layout = QVBoxLayout(self)
@@ -1576,7 +1558,6 @@ class CardPanel(QFrame):
         self.setMinimumWidth(0)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         card_shadow(self)
-        hud_brackets(self)
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(CARD_PADDING, CARD_PADDING, CARD_PADDING, CARD_PADDING)
         self._layout.setSpacing(CARD_SPACING)
@@ -1640,7 +1621,6 @@ class ValueListCard(QFrame):
         self.setMinimumWidth(0)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         card_shadow(self)
-        hud_brackets(self)
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(CARD_PADDING, CARD_PADDING, CARD_PADDING, CARD_PADDING)
         self._layout.setSpacing(CARD_SPACING)

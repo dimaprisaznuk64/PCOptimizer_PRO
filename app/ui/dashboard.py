@@ -38,8 +38,6 @@ from .theme import (
     ACCENT,
     BORDER,
     BORDER_HI,
-    BRAND_A,
-    BRAND_B,
     C1,
     C2,
     C3,
@@ -47,28 +45,24 @@ from .theme import (
     CARD_PADDING,
     DANGER,
     FONT_MONO,
-    HERO_TOP,
     OK,
     PANEL,
     PANEL_ALT,
     RADIUS_LG,
     RADIUS_MD,
     RADIUS_SM,
-    RADIUS_XL,
     SPACING_LG,
     SPACING_MD,
     SPACING_SM,
     SPACING_XS,
     T_BODY,
     T_CAPTION,
-    T_H1,
     T_H2,
     T_SMALL,
     T_TITLE,
     TEXT,
     TEXT_DIM,
     WARN,
-    hud_brackets,
     ls,
     set_mono,
 )
@@ -168,7 +162,6 @@ class RecommendationsWidget(QFrame):
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
         )
-        hud_brackets(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(SPACING_LG, SPACING_MD, SPACING_LG, SPACING_MD)
         layout.setSpacing(SPACING_SM)
@@ -233,7 +226,6 @@ class HealthWidget(QFrame):
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
         )
-        hud_brackets(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(SPACING_LG, SPACING_MD, SPACING_LG, SPACING_MD)
         layout.setSpacing(SPACING_SM)
@@ -273,8 +265,8 @@ class HealthWidget(QFrame):
         self.button = QPushButton(tr("dash_health_btn"))
         self.button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.button.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {BRAND_A}, stop:1 {BRAND_B}); "
-            f"color: #FFFFFF; font-weight: 700; font-size: {T_BODY}px; border: none; border-radius: {RADIUS_MD}px; padding: 7px 12px;"
+            f"background: {ACCENT}; "
+            f"color: #FFFFFF; font-weight: 600; font-size: {T_BODY}px; border: 1px solid {ACCENT}; border-radius: {RADIUS_MD}px; padding: 7px 12px;"
         )
         self.button.clicked.connect(self.full_check_clicked.emit)
         layout.addWidget(self.button)
@@ -315,7 +307,6 @@ class QuickActionsWidget(QFrame):
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
         )
-        hud_brackets(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(SPACING_LG, SPACING_MD, SPACING_LG, SPACING_MD)
         layout.setSpacing(SPACING_SM)
@@ -372,10 +363,9 @@ class GamingBannerWidget(QFrame):
         super().__init__(parent)
         self.setObjectName("card")
         self.setStyleSheet(
-            f"QFrame#card {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {PANEL}, stop:1 {HERO_TOP}); "
-            f"border: 1px solid rgba(30, 107, 255, 0.4); border-radius: {RADIUS_XL}px; }}"
+            f"QFrame#card {{ background: {PANEL}; "
+            f"border: 1px solid {BORDER}; border-radius: {RADIUS_LG}px; }}"
         )
-        hud_brackets(self)
         row = QHBoxLayout(self)
         row.setContentsMargins(CARD_PADDING, CARD_PADDING, CARD_PADDING, CARD_PADDING)
         row.setSpacing(SPACING_LG)
@@ -447,7 +437,6 @@ class RecentActionsWidget(QFrame):
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
         )
-        hud_brackets(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(SPACING_LG, SPACING_MD, SPACING_LG, SPACING_MD)
         layout.setSpacing(SPACING_SM)
@@ -530,7 +519,6 @@ class ProcessLoadWidget(QFrame):
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
         )
-        hud_brackets(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(SPACING_LG, SPACING_MD, SPACING_LG, SPACING_MD)
         layout.setSpacing(SPACING_SM)
@@ -623,7 +611,6 @@ class NetworkWidget(QFrame):
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
         )
-        hud_brackets(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(SPACING_LG, SPACING_MD, SPACING_LG, SPACING_MD)
         layout.setSpacing(SPACING_SM)
@@ -709,7 +696,6 @@ class NotificationsWidget(QFrame):
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
         )
-        hud_brackets(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(SPACING_LG, SPACING_MD, SPACING_LG, SPACING_MD)
         layout.setSpacing(SPACING_SM)
@@ -824,8 +810,7 @@ class DashboardPage(QWidget):
         set_mono(hud_tag, size=T_CAPTION, weight=QFont.Weight.DemiBold, spacing_pct=18.0)
         hud_row.addWidget(hud_tag)
         self.greeting = QLabel(f"{_greeting()}, {self._user_display}!")
-        self.greeting.setObjectName("welcome")
-        self.greeting.setStyleSheet(f"font-size: {T_H1}px; font-weight: 800; color: {TEXT};")
+        self.greeting.setObjectName("greeting")
         hud_row.addWidget(self.greeting)
         hud_row.addStretch(1)
         titles.addLayout(hud_row)
@@ -840,12 +825,10 @@ class DashboardPage(QWidget):
         clock_box.setSpacing(0)
         self.clock = QLabel("")
         self.clock.setObjectName("clock")
-        self.clock.setStyleSheet(f"font-size: {T_H2}px; font-weight: 700; color: {TEXT};")
         self.clock.setAlignment(Qt.AlignmentFlag.AlignRight)
         clock_box.addWidget(self.clock)
         self.date = QLabel("")
         self.date.setObjectName("cardSub")
-        self.date.setStyleSheet(f"font-size: {T_CAPTION}px; color: {TEXT_DIM};")
         self.date.setAlignment(Qt.AlignmentFlag.AlignRight)
         clock_box.addWidget(self.date)
         head.addLayout(clock_box)
@@ -854,7 +837,7 @@ class DashboardPage(QWidget):
         layout.addLayout(head)
 
         def _section(key: str) -> CardTitleLabel:
-            return CardTitleLabel(tr(key), C1)
+            return CardTitleLabel(tr(key).upper(), C1)
 
         self._section_keys = (
             "dash_sec_overview",

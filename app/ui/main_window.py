@@ -9,7 +9,6 @@ from PySide6.QtGui import (
     QGuiApplication,
     QKeySequence,
     QPainter,
-    QRadialGradient,
     QShortcut,
 )
 from PySide6.QtWidgets import (
@@ -100,45 +99,13 @@ class _GamePresenceWatcher(QThread):
 
 
 class _GlowRoot(QWidget):
-    """Window background: flat dark base, soft coloured glows and a faint HUD grid."""
+    """Window background: a single flat base colour (no grid / glow)."""
 
     def paintEvent(self, event) -> None:
         from . import theme
 
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(theme.BG))
-        w, h = self.width(), self.height()
-
-        # Faint HUD grid (two levels for a cockpit feel).
-        grid = QColor(theme.TEXT)
-        grid.setAlpha(10)
-        painter.setPen(grid)
-        step = 44
-        for x in range(0, w, step):
-            painter.drawLine(x, 0, x, h)
-        for y in range(0, h, step):
-            painter.drawLine(0, y, w, y)
-        grid_hi = QColor(theme.TEXT)
-        grid_hi.setAlpha(16)
-        painter.setPen(grid_hi)
-        big = step * 4
-        for x in range(0, w, big):
-            painter.drawLine(x, 0, x, h)
-        for y in range(0, h, big):
-            painter.drawLine(0, y, w, y)
-
-        for cx, cy, radius, color, alpha in (
-            (w * 0.92, h * 0.02, max(w, h) * 0.55, theme.GLOW_A, theme.GLOW_ALPHA_A),
-            (w * 0.35, h * 1.05, max(w, h) * 0.5, theme.GLOW_B, theme.GLOW_ALPHA_B),
-        ):
-            glow = QRadialGradient(cx, cy, radius)
-            inner = QColor(color)
-            inner.setAlpha(alpha)
-            outer = QColor(color)
-            outer.setAlpha(0)
-            glow.setColorAt(0.0, inner)
-            glow.setColorAt(1.0, outer)
-            painter.fillRect(self.rect(), glow)
 
 
 class MainWindow(QMainWindow):

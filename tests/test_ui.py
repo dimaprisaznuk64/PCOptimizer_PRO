@@ -414,11 +414,10 @@ def test_topbar_status_tooltip_follows_set_status(qapp) -> None:
     window.close()
 
 
-def test_topbar_pulse_uses_shared_motion_token(qapp) -> None:
-    from app.ui import theme as tract
-
+def test_topbar_status_is_static(qapp) -> None:
     window = MainWindow()
-    assert window.topbar._pulse.duration() == tract.MOTION_PULSE
+    assert not hasattr(window.topbar, "_pulse")
+    assert window.topbar.status.graphicsEffect() is None
     window.close()
 
 

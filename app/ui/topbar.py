@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, QVariantAnimation, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
-    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
     QMenu,
@@ -21,7 +20,6 @@ from .theme import (
     AVATAR_SIZE,
     BORDER_HI,
     ICON_SIZE,
-    MOTION_PULSE,
     RADIUS_MD,
     SPACING_SM,
     SPACING_XS,
@@ -115,20 +113,11 @@ class TopBar(QWidget):
 
         layout.addStretch(1)
 
-        # Status badge (kept for API compatibility) with a slow HUD "breath"
+        # Status badge (kept for API compatibility), static.
         self.status = QLabel(f"● {self._status_text}")
         self.status.setToolTip(tr("topbar_status_tip", text=self._status_text))
         self.status.setObjectName("topBarStatus")
         self.status.setFixedHeight(STATUS_HEIGHT)
-        self._status_fx = QGraphicsOpacityEffect(self.status)
-        self._status_fx.setOpacity(1.0)
-        self.status.setGraphicsEffect(self._status_fx)
-        self._pulse = QVariantAnimation(self)
-        self._pulse.setDuration(MOTION_PULSE)
-        self._pulse.setLoopCount(-1)
-        self._pulse.setKeyValues([(0.0, 1.0), (0.5, 0.62), (1.0, 1.0)])
-        self._pulse.valueChanged.connect(self._status_fx.setOpacity)
-        self._pulse.start()
         layout.addWidget(self.status, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # Clock & Date

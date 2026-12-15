@@ -16,13 +16,13 @@ from app.i18n import tr
 
 from .icons import nav_icon
 from .theme import (
+    ACCENT,
     BORDER,
-    BRAND_A,
-    BRAND_B,
     C1,
     LOGO_SIZE,
     NAV_ICON_SIZE,
     OK,
+    ON_ACCENT,
     PADDING_LG,
     PADDING_SM,
     PANEL,
@@ -94,14 +94,11 @@ class _LogoMark(QWidget):
         self.setFixedSize(LOGO_SIZE, LOGO_SIZE)
 
     def paintEvent(self, event) -> None:
-        from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
+        from PySide6.QtGui import QColor, QPainter, QPainterPath
 
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        grad = QLinearGradient(0, 0, LOGO_SIZE, LOGO_SIZE)
-        grad.setColorAt(0.0, QColor(BRAND_A))
-        grad.setColorAt(1.0, QColor(BRAND_B))
-        p.setBrush(grad)
+        p.setBrush(QColor(ACCENT))
         p.setPen(Qt.PenStyle.NoPen)
         path = QPainterPath()
         inset = ls(2)
@@ -155,8 +152,8 @@ class Sidebar(QWidget):
         title_row.addWidget(brand)
         pro_badge = QLabel("PRO")
         pro_badge.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {BRAND_A}, stop:1 {BRAND_B}); "
-            f"color: #FFFFFF; font-size: {T_MICRO}px; font-weight: 800; border-radius: {RADIUS_SM}px; padding: 1px 5px;"
+            f"background: {ACCENT}; color: {ON_ACCENT}; "
+            f"font-size: {T_MICRO}px; font-weight: 700; border-radius: {RADIUS_SM}px; padding: 1px 5px;"
         )
         title_row.addWidget(pro_badge)
         title_row.addStretch(1)

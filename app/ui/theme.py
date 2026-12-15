@@ -478,9 +478,20 @@ T_H2        = fs(15)  # sub heading — tightened from 16
 T_LEAD      = fs(14)  # emphasised body — tightened from 15
 T_BODY      = fs(13)  # default text, page description, buttons
 T_BRAND     = fs(14)  # brand wordmark
-T_SMALL     = fs(12)  # card titles, table cells, small labels
+T_SMALL     = fs(12)  # table cells, small labels
 T_CAPTION   = fs(11)  # captions, units, timestamps
 T_MICRO     = fs(10)  # badges, ring captions
+
+# --- Tracking (letter-spacing) --------------------------------------------
+# Tracking is a per-role design decision, never a per-widget guess. Large
+# display text tightens; small uppercase eyebrows open up; body stays neutral.
+# Every QSS rule below must read one of these instead of a raw em value.
+TRACK_TIGHT   = "-0.02em"  # page titles, hero/value numbers, greeting
+TRACK_SNUG    = "-0.01em"  # section headings (H1/H2), headings
+TRACK_NORMAL  = "0em"      # body, descriptions, rows
+TRACK_LABEL   = "0.02em"   # secondary card text (sub)
+TRACK_EYEBROW = "0.06em"   # uppercase card/section titles, table headers
+TRACK_TAG     = "0.14em"   # mono status tags (hudTag)
 
 
 def set_ui_scale(percent: int) -> int:
@@ -637,7 +648,7 @@ def _luminance(hex_color: str) -> float:
     return 0.299 * r + 0.587 * g + 0.114 * b
 
 
-def card_shadow(widget, blur: int = 24, dy: int = 6):
+def card_shadow(widget, blur: int = 16, dy: int = 3):
     """Soft drop shadow for large cards.
 
     Deliberately NOT applied to table rows: shadows on hundreds of cells are
@@ -651,7 +662,7 @@ def card_shadow(widget, blur: int = 24, dy: int = 6):
     effect.setBlurRadius(blur)
     effect.setOffset(0, dy)
     color = QColor(0, 0, 0)
-    color.setAlpha(60 if _luminance(BG) > 150 else 150)
+    color.setAlpha(40 if _luminance(BG) > 150 else 90)
     effect.setColor(color)
     widget.setGraphicsEffect(effect)
     return effect
@@ -781,7 +792,7 @@ QMainWindow, QWidget#root {{
     background: {BG};
 }}
 QWidget#sidebar {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {SIDEBAR_TOP}, stop:1 {SIDEBAR_BOTTOM});
+    background: {PANEL};
     border-right: 1px solid {BORDER};
 }}
 QScrollArea#navScroll {{
@@ -829,7 +840,7 @@ QPushButton[nav="true"] {{
     margin: 1px 10px;
     font-size: {T_BODY}px;
     font-weight: 500;
-    letter-spacing: 0.01em;
+    letter-spacing: {TRACK_NORMAL};
 }}
 QPushButton[nav="true"][hot="true"] {{
     background: {PANEL_ALT};
@@ -845,14 +856,14 @@ QPushButton[nav="true"]:focus {{
     outline: none;
 }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:focus, QPushButton[nav="true"]:checked:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {BRAND_A}, stop:1 {BRAND_B});
+    background: {ACCENT_TINT};
     border: none;
-    border-left: 3px solid {ON_ACCENT};
+    border-left: 3px solid {ACCENT};
     border-radius: 9px;
-    color: {ON_ACCENT};
-    font-weight: 700;
+    color: {ACCENT};
+    font-weight: 600;
     padding-left: 11px;
-    letter-spacing: 0.02em;
+    letter-spacing: {TRACK_NORMAL};
 }}
 QPushButton[nav="true"][compact="true"]:checked,
 QPushButton[nav="true"][compact="true"]:checked:focus,
@@ -864,14 +875,14 @@ QPushButton[navGroup="true"] {{
     border: none;
     border-top: 1px solid {BORDER};
     border-radius: 0;
-    font-family: {FONT_MONO};
+    font-family: {FONT_UI};
     color: {TEXT_DIM};
     text-align: left;
     padding: {SPACING_MD}px 14px {SPACING_XS}px 14px;
     margin: 8px 10px 3px 10px;
     font-size: {T_CAPTION}px;
     font-weight: 700;
-    letter-spacing: 0.1em;
+    letter-spacing: {TRACK_EYEBROW};
 }}
 QPushButton[navGroup="true"]:hover,
 QPushButton[navGroup="true"]:checked {{
@@ -882,7 +893,7 @@ QPushButton[navGroup="true"][compact="true"] {{
     padding: 3px 0;
     margin: 5px 8px 2px 8px;
     font-size: {T_MICRO}px;
-    letter-spacing: 0em;
+    letter-spacing: {TRACK_NORMAL};
 }}
 QScrollBar:vertical {{
     background: transparent;
@@ -922,14 +933,13 @@ QScrollArea#pageScroll, QScrollArea#pageScroll > QWidget {{
     border: none;
 }}
 QFrame#card {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {_mix(PANEL, TEXT, 0.06)}, stop:1 {PANEL});
-    border: 1px solid {BORDER_HI};
-    border-top: 1px solid {_mix(BORDER_HI, ACCENT, 0.35)};
+    background: {PANEL};
+    border: 1px solid {BORDER};
     border-radius: {RADIUS_LG}px;
 }}
 QLabel#cardValue, QLabel#gaugeValue, QLabel#heroValue, QLabel#ringValue, QLabel#clock, QLabel#scoreValue, QLabel#statValue {{
     font-family: {FONT_MONO};
-    letter-spacing: 0.04em;
+    letter-spacing: {TRACK_SNUG};
 }}
 QLabel#pageTitle, QLabel#welcome, QLabel#heroValue, QLabel#scoreValue {{
     font-family: {FONT_UI};
@@ -938,21 +948,20 @@ QLabel#pageTitle {{
     font-size: {T_TITLE}px;
     font-weight: 700;
     color: {TEXT};
-    letter-spacing: -0.02em;
+    letter-spacing: {TRACK_TIGHT};
 }}
 QLabel#pageDesc {{
     font-size: {T_BODY}px;
     color: {TEXT_DIM};
-    letter-spacing: 0.01em;
+    letter-spacing: {TRACK_NORMAL};
 }}
 QLabel#cardTitle {{
-    font-family: {FONT_MONO};
-    font-size: {T_SMALL}px;
+    font-family: {FONT_UI};
+    font-size: {T_CAPTION}px;
     font-weight: 600;
     color: {TEXT_DIM};
-    letter-spacing: 0.08em;
+    letter-spacing: {TRACK_EYEBROW};
     padding-left: {SPACING_MD}px;
-    text-transform: uppercase;
 }}
 QLabel#cardValue {{
     font-size: {T_VALUE}px;
@@ -982,7 +991,7 @@ QLabel#welcome {{
     font-size: {T_VALUE}px;
     font-weight: 700;
     color: {TEXT};
-    letter-spacing: -0.01em;
+    letter-spacing: {TRACK_TIGHT};
 }}
 QLabel#tileTitle {{
     font-size: {T_BODY}px;
@@ -997,12 +1006,12 @@ QLabel#greeting {{
     font-size: {T_H1}px;
     font-weight: 800;
     color: {TEXT};
-    letter-spacing: -0.02em;
+    letter-spacing: {TRACK_TIGHT};
 }}
 QLabel#verdict {{
     font-size: {T_BODY}px;
     color: {TEXT_DIM};
-    letter-spacing: 0.01em;
+    letter-spacing: {TRACK_NORMAL};
 }}
 QPushButton#linkButton {{
     background: transparent;
@@ -1147,8 +1156,8 @@ QLabel#notifCenterHint {{
     font-size: {T_CAPTION}px;
 }}
 QFrame#hero {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {HERO_TOP}, stop:0.6 {PANEL}, stop:1 {PANEL_ALT});
-    border: 1px solid {_mix(BORDER_HI, ACCENT, 0.4)};
+    background: {PANEL};
+    border: 1px solid {BORDER};
     border-radius: {RADIUS_LG}px;
 }}
 QLabel#ringValue {{
@@ -1231,14 +1240,14 @@ QLabel#cardSub {{
     font-size: {T_SMALL}px;
     font-weight: 500;
     color: {TEXT_DIM};
-    letter-spacing: 0.01em;
+    letter-spacing: {TRACK_LABEL};
 }}
 QLabel#cardRow {{
     font-family: {FONT_UI};
     font-size: {T_SMALL}px;
     font-weight: 500;
     color: {TEXT};
-    letter-spacing: 0.005em;
+    letter-spacing: {TRACK_NORMAL};
 }}
 QLabel#errorLine {{
     color: {WARN};
@@ -1252,6 +1261,7 @@ QLabel#gpuName {{
     font-size: {T_H2}px;
     font-weight: 700;
     color: {TEXT};
+    letter-spacing: {TRACK_SNUG};
 }}
 QLabel#pageBadge {{
     background: {ACCENT_TINT};
@@ -1278,6 +1288,7 @@ QLabel#topBarTitle {{
     font-size: {T_H2}px;
     font-weight: 700;
     color: {TEXT};
+    letter-spacing: {TRACK_SNUG};
 }}
 QLabel#topBarStatus {{
     font-size: {T_SMALL}px;
@@ -1316,9 +1327,14 @@ QFrame#card[selected="true"] {{
 }}
 QTableWidget::item {{
     padding: {SPACING_SM}px {SPACING_MD}px;
+    border-bottom: 1px solid {BORDER};
 }}
 QTableWidget::item:hover {{
     background: {HOVER};
+}}
+QTableWidget::item:selected {{
+    background: {ACCENT_TINT};
+    color: {TEXT};
 }}
 QTableWidget {{
     background: {PANEL};
@@ -1336,12 +1352,11 @@ QHeaderView::section {{
     border: none;
     border-bottom: 1px solid {BORDER};
     padding: {SPACING_MD}px {SPACING_MD}px;
-    font-family: {FONT_MONO};
+    font-family: {FONT_UI};
     font-size: {T_SMALL}px;
     font-weight: 600;
     text-align: left;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: {TRACK_EYEBROW};
 }}
 QLineEdit {{
     background: {PANEL_ALT};
@@ -1421,19 +1436,19 @@ QPushButton:focus {{
     border-color: {ACCENT};
 }}
 QPushButton[primary="true"] {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {BRAND_A}, stop:1 {BRAND_B});
-    border: 1px solid transparent;
+    background: {ACCENT};
+    border: 1px solid {ACCENT};
     color: {ON_ACCENT};
-    font-weight: 700;
+    font-weight: 600;
     padding: {SPACING_SM}px {SPACING_XL}px;
 }}
 QPushButton[primary="true"]:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {ACCENT_HOVER}, stop:1 {BRAND_B});
-    border-color: rgba(255, 255, 255, 90);
+    background: {ACCENT_HOVER};
+    border-color: {ACCENT_HOVER};
 }}
 QPushButton[primary="true"]:pressed {{
     background: {ACCENT_PRESSED};
-    border-color: transparent;
+    border-color: {ACCENT_PRESSED};
 }}
 QPushButton[primary="true"]:disabled {{
     background: {ACCENT_TINT};
@@ -1529,10 +1544,10 @@ QLabel#navSection {{
     padding: {SPACING_LG}px {SPACING_XL}px 4px {SPACING_XL}px;
 }}
 QLabel#brandMark {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {BRAND_A}, stop:1 {BRAND_B});
-    color: #ffffff;
+    background: {ACCENT};
+    color: {ON_ACCENT};
     border-radius: {RADIUS_SM}px;
-    font-weight: 800;
+    font-weight: 700;
     font-size: {T_BODY}px;
 }}
 QWidget#brandBox {{
@@ -1581,8 +1596,8 @@ QScrollBar::handle:horizontal:hover {{
 QLabel#hudIndex {{
     font-family: {FONT_MONO};
     font-size: {T_SMALL}px;
-    font-weight: 700;
-    color: {ACCENT};
+    font-weight: 600;
+    color: {TEXT_DIM};
 }}
 QLabel#hudTag {{
     font-family: {FONT_MONO};
@@ -1605,8 +1620,6 @@ QPushButton[ghost="true"]:disabled {{
     color: {TEXT_DIM};
     background: transparent;
     border-color: transparent;
-}}
-QFrame#card {{
 }}
 """
     # Every font size in the stylesheet comes from the type scale above, so
