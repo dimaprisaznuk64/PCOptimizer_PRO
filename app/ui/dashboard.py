@@ -673,7 +673,7 @@ class NetworkWidget(QFrame):
         self.diag_pills: list[QLabel] = []
         for item_key in ("dash_net_internet", "dash_net_dns", "dash_net_gateway", "dash_net_loss", "dash_net_latency"):
             p = QLabel(f"✓ {tr(item_key, pct=0)}")
-            p.setStyleSheet(f"font-size: {T_CAPTION}px; font-weight: 600; color: {OK}; background: rgba(0, 229, 153, 0.1); border-radius: {RADIUS_SM}px; padding: 2px 5px;")
+            p.setStyleSheet(f"font-size: {T_CAPTION}px; font-weight: 600; color: {OK}; background: {PANEL_ALT}; border: 1px solid {BORDER}; border-radius: {RADIUS_SM}px; padding: 2px 5px;")
             diag_row.addWidget(p)
             p.hide()  # no live diagnostics on the dashboard (run them on the Network page)
             self.diag_pills.append(p)
