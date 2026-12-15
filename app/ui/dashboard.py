@@ -36,6 +36,7 @@ from .icons import glyph
 from .tasks import Task
 from .theme import (
     ACCENT,
+    ACCENT_TINT,
     BORDER,
     BORDER_HI,
     C1,
@@ -46,6 +47,7 @@ from .theme import (
     DANGER,
     FONT_MONO,
     OK,
+    ON_ACCENT,
     PANEL,
     PANEL_ALT,
     RADIUS_LG,
@@ -331,7 +333,7 @@ class QuickActionsWidget(QFrame):
             btn.setStyleSheet(
                 f"QPushButton {{ background: {PANEL_ALT}; border: 1px solid {BORDER}; "
                 f"border-radius: {RADIUS_SM}px; color: {TEXT}; font-size: {T_SMALL}px; font-weight: 600; text-align: left; padding: 6px 10px; }} "
-                f"QPushButton:hover {{ background: rgba(30, 107, 255, 0.2); border-color: {ACCENT}; color: {TEXT}; }}"
+                f"QPushButton:hover {{ background: {ACCENT_TINT}; border-color: {ACCENT}; color: {TEXT}; }}"
             )
             btn.clicked.connect(lambda _=False, t=target: self.action_triggered.emit(t))
             layout.addWidget(btn)
@@ -384,8 +386,8 @@ class GamingBannerWidget(QFrame):
         self.banner_title = title
         self.status_badge = QLabel("")
         self.status_badge.setStyleSheet(
-            f"background: rgba(0, 229, 153, 0.15); color: {OK}; font-size: {T_CAPTION}px; font-weight: 700; "
-            f"border: 1px solid rgba(0, 229, 153, 0.3); border-radius: {RADIUS_SM}px; padding: 2px 7px;"
+            f"background: {PANEL_ALT}; color: {OK}; font-size: {T_CAPTION}px; font-weight: 700; "
+            f"border: 1px solid {BORDER}; border-radius: {RADIUS_SM}px; padding: 2px 7px;"
         )
         self.status_badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         h_row.addWidget(self.status_badge, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -400,9 +402,9 @@ class GamingBannerWidget(QFrame):
         self.configure_button = QPushButton(tr("dash_gaming_btn"))
         self.configure_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.configure_button.setStyleSheet(
-            f"QPushButton {{ background: rgba(30, 107, 255, 0.2); border: 1px solid {ACCENT}; "
-            f"color: {TEXT}; font-size: {T_BODY}px; font-weight: 700; border-radius: {RADIUS_MD}px; padding: 6px 14px; }} "
-            f"QPushButton:hover {{ background: {ACCENT}; }}"
+            f"QPushButton {{ background: {ACCENT_TINT}; border: 1px solid {ACCENT}; "
+            f"color: {TEXT}; font-size: {T_BODY}px; font-weight: 600; border-radius: {RADIUS_MD}px; padding: 6px 14px; }} "
+            f"QPushButton:hover {{ background: {ACCENT}; color: {ON_ACCENT}; }}"
         )
         self.configure_button.clicked.connect(self.configure_clicked.emit)
         row.addWidget(self.configure_button)
@@ -412,10 +414,11 @@ class GamingBannerWidget(QFrame):
     def _refresh_state(self) -> None:
         on = ActivityLog.instance().gaming_active
         self.status_badge.setText(tr("dash_gaming_active") if on else tr("dash_gaming_off"))
-        color, bg = (OK, "rgba(0, 229, 153, 0.15)") if on else (TEXT_DIM, "rgba(130, 146, 170, 0.15)")
+        color = OK if on else TEXT_DIM
+        border = OK if on else BORDER
         self.status_badge.setStyleSheet(
-            f"background: {bg}; color: {color}; font-size: {T_CAPTION}px; font-weight: 700; "
-            f"border-radius: {RADIUS_SM}px; padding: 2px 7px;"
+            f"background: {PANEL_ALT}; color: {color}; font-size: {T_CAPTION}px; font-weight: 700; "
+            f"border: 1px solid {border}; border-radius: {RADIUS_SM}px; padding: 2px 7px;"
         )
 
     def retranslate(self) -> None:
