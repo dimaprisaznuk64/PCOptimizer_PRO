@@ -1,8 +1,9 @@
 ﻿# Development Plan
 
 ## Status
-- R139 modern-professional redesign (continuation, source-only, uncommitted):
-  after the committed flat-surface baseline (`5d84f44`, `ad62edc`, `e27817a`)
+- R139 modern-professional redesign (shipped in source, commit `6ea29b5`,
+  pushed to `origin/main`; version/exe/installer still v2.4.2): after the
+  committed flat-surface baseline (`5d84f44`, `ad62edc`, `e27817a`)
   the remaining HUD/gradient/forced-uppercase decoration was cleaned up:
   `theme.py` keeps only a no-op `_overlay_class()` compatibility hook and no
   `#hudIndex` QSS; `topbar.py` uses solid `_mix(...)` avatar styling; `icons.py`
@@ -11,8 +12,7 @@
   diagnostics/hardware/hardware-benchmark/dashboard-custom/sidebar/startup no
   longer force `.upper()` (tests updated accordingly). Verification:
   `ruff check .` clean, `mypy app` Success (129 files), `compileall` clean and
-  full `pytest` **1114 passed / 2 skipped in 291.82 s**. 3 UI commits remain
-  unpushed; version/exe/installer unchanged (v2.4.2).
+  full `pytest` **1114 passed / 2 skipped in 291.82 s**.   all four UI commits are pushed; version/exe/installer unchanged (v2.4.2).
 - Released in v2.4.2 (tag `v2.4.2`): test-teardown abort fix from the entry above
   shipped as a patch release. Version bumped in `app/__init__.py`,
   `assets/version_info.txt` (filevers/prodvers/StringStruct 2.4.2.0),
