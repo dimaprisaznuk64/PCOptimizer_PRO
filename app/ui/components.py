@@ -19,7 +19,6 @@ from PySide6.QtGui import (
     QColor,
     QFontMetrics,
     QIcon,
-    QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
@@ -1041,14 +1040,9 @@ class _ChartCanvas(QWidget):
                 fill.lineTo(QPointF(last_x, plot.bottom()))
                 fill.lineTo(QPointF(x0, plot.bottom()))
                 fill.closeSubpath()
-                top = QColor(color)
-                top.setAlpha(38)
-                fade = QColor(color)
-                fade.setAlpha(0)
-                gradient = QLinearGradient(0, plot.top(), 0, plot.bottom())
-                gradient.setColorAt(0.0, top)
-                gradient.setColorAt(1.0, fade)
-                painter.fillPath(fill, gradient)
+                fill_color = QColor(color)
+                fill_color.setAlpha(22)
+                painter.fillPath(fill, fill_color)
 
             pen = QPen(color, pen_width)
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -1285,11 +1279,7 @@ class _VerticalMeter(QWidget):
         painter.drawRoundedRect(rect, radius, radius)
         fill_h = max(rect.height() * self._percent / 100.0, rect.width())
         fill = QRectF(rect.left(), rect.bottom() - fill_h, rect.width(), fill_h)
-        gradient = QLinearGradient(0, rect.bottom(), 0, rect.top())
-        gradient.setColorAt(0.0, QColor(OK))
-        gradient.setColorAt(0.6, QColor(WARN))
-        gradient.setColorAt(1.0, QColor(DANGER))
-        painter.setBrush(gradient)
+        painter.setBrush(QColor(WARN if self._percent < 60 else DANGER if self._percent >= 85 else OK))
         painter.drawRoundedRect(fill, radius, radius)
 
 
@@ -1419,14 +1409,9 @@ class Sparkline(QWidget):
         fill.lineTo(rect.right(), rect.bottom())
         fill.lineTo(rect.left(), rect.bottom())
         fill.closeSubpath()
-        top = QColor(self._color)
-        top.setAlpha(90)
-        bottom = QColor(self._color)
-        bottom.setAlpha(0)
-        gradient = QLinearGradient(0, rect.top(), 0, rect.bottom())
-        gradient.setColorAt(0.0, top)
-        gradient.setColorAt(1.0, bottom)
-        painter.fillPath(fill, gradient)
+        fill_color = QColor(self._color)
+        fill_color.setAlpha(32)
+        painter.fillPath(fill, fill_color)
 
         pen = QPen(QColor(self._color), 2.0)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -1532,7 +1517,7 @@ class MetricCard(QFrame):
             layout.addWidget(self.bar)
 
     def set_title(self, text: str) -> None:
-        self.title_label.setText(text.upper())
+        self.title_label.setText(text)
 
     def update_metric(self, value: str, sub: str = "", percent: float | None = None, spark: float | None = None) -> None:
         self.value.setText(value)
@@ -1572,7 +1557,7 @@ class CardPanel(QFrame):
         self._marker: float | None = None
 
     def set_title(self, text: str) -> None:
-        self.title_label.setText(text.upper())
+        self.title_label.setText(text)
 
     def expand_body(self, index: int = 0) -> None:
         self._layout.setStretch(1, 1)
@@ -1634,7 +1619,7 @@ class ValueListCard(QFrame):
         self._rows: dict[str, QLabel] = {}
 
     def set_title(self, text: str) -> None:
-        self.title_label.setText(text.upper())
+        self.title_label.setText(text)
 
     def set_values(self, items: list[tuple[str, str]]) -> None:
         wanted = [key for key, _ in items]

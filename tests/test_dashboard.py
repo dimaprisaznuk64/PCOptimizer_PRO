@@ -308,10 +308,10 @@ def test_dashboard_four_zone_layout_spans(qapp) -> None:
     page = DashboardPage()
     assert len(page.sections) == 4
     assert [label.text() for label in page.sections] == [
-        tr("dash_sec_overview").upper(),
-        tr("dash_sec_monitoring").upper(),
-        tr("dash_sec_system").upper(),
-        tr("dash_sec_activity").upper(),
+        tr("dash_sec_overview"),
+        tr("dash_sec_monitoring"),
+        tr("dash_sec_system"),
+        tr("dash_sec_activity"),
     ]
     assert _row_spans(page, "row1", 1600) == [2, 2, 2, 2, 2, 2]
     assert _row_spans(page, "row2", 1600) == [5, 4, 3]

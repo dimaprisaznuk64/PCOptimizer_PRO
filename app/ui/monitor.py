@@ -68,7 +68,7 @@ class _Card(QFrame):
         self._layout.addStretch(1)
 
     def set_title(self, text: str) -> None:
-        self.title_label.setText(text.upper())
+        self.title_label.setText(text)
 
 
 class CoreBars(QWidget):

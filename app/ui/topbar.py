@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -18,8 +18,10 @@ from .theme import (
     ACCENT,
     AVATAR_BOX_SIZE,
     AVATAR_SIZE,
+    BORDER,
     BORDER_HI,
     ICON_SIZE,
+    PANEL,
     RADIUS_MD,
     SPACING_SM,
     SPACING_XS,
@@ -32,6 +34,7 @@ from .theme import (
     TEXT_DIM,
     TOPBAR_HEIGHT,
     TOPBAR_PAD_X,
+    _mix,
 )
 
 
@@ -82,10 +85,9 @@ class TopBar(QWidget):
         avatar = QLabel()
         avatar.setPixmap(glyph("shield", ACCENT).scaled(AVATAR_SIZE, AVATAR_SIZE, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
         avatar.setFixedSize(AVATAR_BOX_SIZE, AVATAR_BOX_SIZE)
-        ac = QColor(ACCENT)
         avatar.setStyleSheet(
-            f"background: rgba({ac.red()}, {ac.green()}, {ac.blue()}, 0.15);"
-            f" border: 1px solid rgba({ac.red()}, {ac.green()}, {ac.blue()}, 0.4); border-radius: {RADIUS_MD}px;"
+            f"background: {_mix(ACCENT, PANEL, 0.86)};"
+            f" border: 1px solid {_mix(ACCENT, BORDER, 0.45)}; border-radius: {RADIUS_MD}px;"
         )
         avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(avatar)

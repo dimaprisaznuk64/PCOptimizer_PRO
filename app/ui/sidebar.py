@@ -390,7 +390,7 @@ class Sidebar(QWidget):
         summary = tr("nav_group_count", group=label, count=count)
         header.setChecked(not collapsed)
         header.setText(
-            "─" if self._compact else f"{'▸' if collapsed else '▾'}  {label.upper()} · {count}"
+            "─" if self._compact else f"{'▸' if collapsed else '▾'}  {label} · {count}"
         )
         header.setAccessibleName(label)
         action = tr("nav_group_expand" if collapsed else "nav_group_collapse", group=label)

@@ -672,66 +672,8 @@ _OVERLAY_CLS = None
 
 
 def _overlay_class():
-    """Build (once) the Qt widget that paints HUD corner brackets."""
-    global _OVERLAY_CLS
-    if _OVERLAY_CLS is not None:
-        return _OVERLAY_CLS
-
-    from PySide6.QtCore import QEvent, Qt
-    from PySide6.QtGui import QColor, QPainter, QPen
-    from PySide6.QtWidgets import QWidget
-
-    class _BracketOverlay(QWidget):
-        """Cyber-HUD corner brackets painted over the parent card.
-
-        Cheap by design: one transparent child that tracks the parent's
-        geometry, no extra layout items.
-        """
-
-        def __init__(self, parent, arm: int = 16, width: float = 2.0, inset: int = 5, color: str | None = None) -> None:
-            super().__init__(parent)
-            self._arm = arm
-            self._width = width
-            self._inset = inset
-            self._color = QColor(color or _mix(ACCENT, BORDER_HI, 0.15))
-            self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-            self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
-            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-            parent.installEventFilter(self)
-            self.setGeometry(parent.rect())
-            self.show()
-
-        def eventFilter(self, obj, event) -> bool:
-            parent = self.parent()
-            if event.type() == QEvent.Type.Resize and isinstance(parent, QWidget):
-                self.setGeometry(parent.rect())
-            return False
-
-        def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
-            painter = QPainter(self)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            pen = QPen(self._color, self._width)
-            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-            painter.setPen(pen)
-            i, a = self._inset, self._arm
-            w, h = self.width(), self.height()
-            # top-left, top-right, bottom-left, bottom-right
-            painter.drawLine(i, i, i + a, i)
-            painter.drawLine(i, i, i, i + a)
-            painter.drawLine(w - i - a, i, w - i, i)
-            painter.drawLine(w - i, i, w - i, i + a)
-            painter.drawLine(i, h - i - a, i, h - i)
-            painter.drawLine(i, h - i, i + a, h - i)
-            painter.drawLine(w - i, h - i - a, w - i, h - i)
-            painter.drawLine(w - i - a, h - i, w - i, h - i)
-
-    _OVERLAY_CLS = _BracketOverlay
-    return _OVERLAY_CLS
-
-
-def hud_brackets(widget, arm: int = 16, width: float = 2.0, inset: int = 5, color: str | None = None):
-    """Attach HUD corner brackets to a card-like widget."""
-    return _overlay_class()(widget, arm=arm, width=width, inset=inset, color=color)
+    """Legacy no-op hook kept so older imports do not fail."""
+    return None
 
 
 def set_mono(widget, size: int | None = None, weight=None, spacing_pct: float = 6.0) -> None:
@@ -1592,12 +1534,6 @@ QScrollBar::handle:horizontal {{
 }}
 QScrollBar::handle:horizontal:hover {{
     background: {ACCENT};
-}}
-QLabel#hudIndex {{
-    font-family: {FONT_MONO};
-    font-size: {T_SMALL}px;
-    font-weight: 600;
-    color: {TEXT_DIM};
 }}
 QLabel#hudTag {{
     font-family: {FONT_MONO};

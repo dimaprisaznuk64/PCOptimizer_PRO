@@ -100,7 +100,7 @@ class DashboardCustomizerDialog(QDialog):
 
         self._checks: dict[str, QCheckBox] = {}
         for section, section_key in enumerate(_SECTION_KEYS):
-            heading = QLabel(tr(section_key).upper())
+            heading = QLabel(tr(section_key))
             heading.setObjectName("hudTag")
             form.addWidget(heading)
             for key in DASH_WIDGET_KEYS:

@@ -212,7 +212,7 @@ class RecommendationsWidget(QFrame):
             self._rows.addLayout(row)
 
     def retranslate(self) -> None:
-        self.title.setText(tr("dash_rec_title").upper())
+        self.title.setText(tr("dash_rec_title"))
         self._render()
 
 
@@ -840,7 +840,7 @@ class DashboardPage(QWidget):
         layout.addLayout(head)
 
         def _section(key: str) -> CardTitleLabel:
-            return CardTitleLabel(tr(key).upper(), C1)
+            return CardTitleLabel(tr(key), C1)
 
         self._section_keys = (
             "dash_sec_overview",
@@ -1115,7 +1115,7 @@ class DashboardPage(QWidget):
         self.greeting.setText(f"{_greeting()}, {self._user_display}!")
         self.verdict.setText(tr(self._verdict_key))
         for label, key in zip(self.sections, self._section_keys, strict=False):
-            label.setText(tr(key).upper())
+            label.setText(tr(key))
         self.cpu.set_center_sub(tr("dash_ring_load"))
         self.cpu.set_header(tr("dash_cpu") + getattr(self, "_cpu_head_suffix", ""))
         self.ram.set_center_sub(tr("dash_ring_used"))

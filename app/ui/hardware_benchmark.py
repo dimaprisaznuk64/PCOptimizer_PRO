@@ -314,8 +314,8 @@ class HardwareBenchmarkPage(QWidget):
         self.baseline_button.setText(tr("hwb_set_baseline"))
         self.export_button.setText(tr("hwb_export"))
         self.summary_card.set_title(tr("hwb_summary"))
-        self.results_title.setText(tr("hwb_results").upper())
-        self.baseline_title.setText(tr("hwb_baseline").upper())
+        self.results_title.setText(tr("hwb_results"))
+        self.baseline_title.setText(tr("hwb_baseline"))
         self.results_table.setHorizontalHeaderLabels([tr(key) for key in COLUMN_KEYS])
         self.baseline_table.setHorizontalHeaderLabels([tr(key) for key in BASELINE_COLUMN_KEYS])
         if self._task is None and self._report is None:

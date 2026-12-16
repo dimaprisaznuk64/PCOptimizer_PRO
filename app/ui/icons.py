@@ -3,7 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 
-from .theme import BRAND_A, BRAND_B, TEXT_DIM
+from .theme import BRAND_A, TEXT_DIM
 
 _SIZE = 20
 
@@ -337,9 +337,9 @@ def glyph(key: str, color: str) -> QPixmap:
 
 
 def app_icon(color: str = "") -> QIcon:
-    """Brand icon: gradient rounded square with "PC"; optional status dot (tray)."""
+    """Brand icon: solid rounded square with "PC"; optional status dot (tray)."""
     from PySide6.QtCore import QRectF, Qt
-    from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
+    from PySide6.QtGui import QColor, QFont, QPainter, QPen
 
     icon = QIcon()
     for size in (16, 24, 32, 48, 64, 128, 256):
@@ -349,11 +349,8 @@ def app_icon(color: str = "") -> QIcon:
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         rect = QRectF(size * 0.04, size * 0.04, size * 0.92, size * 0.92)
-        grad = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        grad.setColorAt(0.0, QColor(BRAND_A))
-        grad.setColorAt(1.0, QColor(BRAND_B))
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(grad)
+        p.setBrush(QColor(BRAND_A))
         p.drawRoundedRect(rect, size * 0.24, size * 0.24)
         font = QFont()
         font.setFamilies(["Geist", "Segoe UI Variable Display", "Segoe UI", "DejaVu Sans"])

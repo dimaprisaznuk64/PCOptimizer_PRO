@@ -370,9 +370,9 @@ def test_group_headers_follow_compact_and_language(qapp) -> None:
     assert len(header.text()) > 2
 
     I18nService.instance().set_language("EN")
-    assert "OVERVIEW" in header.text()
+    assert "Overview" in header.text()
     I18nService.instance().set_language("UA")
-    assert "ОГЛЯД" in header.text()
+    assert "Огляд" in header.text()
     window.close()
 
 

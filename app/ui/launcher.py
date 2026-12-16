@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPixmap
+from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QFileDialog,
@@ -56,12 +56,9 @@ def _wrap_path(text: str) -> str:
 
 def _placeholder_cover(name: str, width: int, height: int) -> QPixmap:
     pix = QPixmap(width, height)
-    grad = QLinearGradient(0, 0, width, height)
-    grad.setColorAt(0.0, QColor(theme.PANEL_ALT))
-    grad.setColorAt(1.0, QColor(theme.BORDER_HI))
     painter = QPainter(pix)
-    painter.fillRect(0, 0, width, height, grad)
-    initials = "".join(part[0] for part in name.split()[:2]).upper() or "?"
+    painter.fillRect(0, 0, width, height, QColor(theme.PANEL_ALT))
+    initials = "".join(part[0] for part in name.split()[:2])[:2] or "?"
     font = painter.font()
     font.setBold(True)
     font.setPixelSize(int(height * 0.42))

@@ -425,4 +425,4 @@ def test_page_history_retranslate_keeps_rows(qapp, tmp_path) -> None:
     assert _wait_until(qapp, lambda: page.history_table.rowCount() == 1)
     page.retranslate()
     assert page.history_table.rowCount() == 1
-    assert page.history_title.text() == "HISTORY"
+    assert page.history_title.text() == "History"

@@ -349,8 +349,8 @@ class HardwarePage(QWidget):
         self.gpu_card.set_title(tr("hw_gpu"))
         self.board_card.set_title(tr("hw_board"))
         self.bios_card.set_title(tr("hw_bios"))
-        self.modules_title.setText(tr("hw_modules").upper())
-        self.disks_title.setText(tr("hw_disks").upper())
+        self.modules_title.setText(tr("hw_modules"))
+        self.disks_title.setText(tr("hw_disks"))
         self.modules_table.setHorizontalHeaderLabels([tr(k) for k in MEM_COLUMN_KEYS])
         self.disks_table.setHorizontalHeaderLabels([tr(k) for k in DISK_COLUMN_KEYS])
         if self._report is not None:

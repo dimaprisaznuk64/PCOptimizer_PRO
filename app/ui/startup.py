@@ -407,7 +407,7 @@ class StartupPage(QWidget):
             return
 
         self.detail_name.setText(item.name)
-        self.detail_badge.setText(tr("start_badge_disabled") if not item.enabled else _impact_text(item.impact).upper())
+        self.detail_badge.setText(tr("start_badge_disabled") if not item.enabled else _impact_text(item.impact))
         self.detail_badge.setVisible(True)
         self.detail_rows["source"].setText(tr("start_detail_source", value=item.source))
         self.detail_rows["state"].setText(
