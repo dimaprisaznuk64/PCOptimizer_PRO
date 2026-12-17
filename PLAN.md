@@ -19,18 +19,32 @@
   set removed. Final checks: **1114 passed / 2 skipped in 230.52 s**,
   `ruff` clean, `mypy` Success (129 files), `compileall` clean.
   Commit `c14c128`, annotated tag `v2.4.3`, pushed to `origin/main`.
-  Local build: exe **2.4.3.0** (5,823,313 B, sha256
-  `df546ff2...`), portable `dist\PCOptimizer_PRO_2.4.3_portable.zip`
-  (54,356,637 B, sha256 `fdddebd6...`), installer
-  `dist\installer\PCOptimizer_PRO_Setup_2.4.3.exe` (39,911,039 B,
-  ProductVersion 2.4.3, sha256 `ae41984f...`), source zip (9,382,444 B,
-  sha256 `16780f70...`). Frozen and installed smoke tests log
-  `starting PCOptimizer PRO 2.4.3`; silent upgrade `app_run`
-  2.4.2.0 -> **2.4.3.0** (installer exit 0, desktop shortcut -> `app_run`);
-  stale 2.4.2 artifacts removed. CI Release run **50106835489** = success;
+  Local build (reference only — CI rebuilds assets independently, so sizes
+  and hashes differ): exe **2.4.3.0** (5,823,313 B, sha256
+  `df546ff23224dffe55957f74f0b353f20073e725a22788ef5ec8b183235f9da2`),
+  portable `dist\PCOptimizer_PRO_2.4.3_portable.zip` (54,356,637 B, sha256
+  `fdddebd6d820c5e732176f879165da9c090bba08b8ac8085f10c3f59e2cc0322`),
+  installer `dist\installer\PCOptimizer_PRO_Setup_2.4.3.exe` (39,911,039 B,
+  sha256 `ae41984f847b37321db3e3fea201939907835bad7df345cd7fe22a424bf781d8`),
+  source zip (9,382,444 B, sha256
+  `16780f7010d75645f53bbfba0c6a1f78b3a275a93c46677c04f59b3fb9e8911b`).
+  Local frozen/installed smoke tests log `starting PCOptimizer PRO 2.4.3`;
+  silent upgrade `app_run` 2.4.2.0 -> **2.4.3.0** (installer exit 0, desktop
+  shortcut -> `app_run`); stale 2.4.2 artifacts removed. CI Release run
+  **50106835489** = success;
   [Release v2.4.3](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.3)
-  published with installer (sha256 `8803ee70...`) and portable
-  (sha256 `4eaf892c...`).
+  published with 2 assets (GitHub also provides an automatic source archive at
+  `https://api.github.com/repos/dimaprisaznuk64/PCOptimizer_PRO/zipball/v2.4.3`;
+  the local source zip is not an asset):
+  - `PCOptimizer_PRO_Setup_2.4.3.exe` (43,485,752 B, sha256
+    `8803ee704c001eb44119ceedf32f88e4864601d76e9b6d2808a3f2a1143388c7`)
+  - `PCOptimizer_PRO_2.4.3_portable.zip` (62,408,815 B, sha256
+    `4eaf892c1a4ccefac549c91e0715b47184dab871f86010368956b7c3ade9d840`)
+  Both release assets were downloaded from their published URLs and verified:
+  size + SHA256 match the GitHub `digest`; the downloaded installer was
+  silently installed into `app_run` (version 2.4.3.0) and launched OK
+  (`starting PCOptimizer PRO 2.4.3`); the downloaded portable archive was
+  extracted and launched OK with an isolated `PCOPTIMIZER_DATA`.
 - Released in v2.4.2 (tag `v2.4.2`): test-teardown abort fix from the entry above
   shipped as a patch release. Version bumped in `app/__init__.py`,
   `assets/version_info.txt` (filevers/prodvers/StringStruct 2.4.2.0),
