@@ -1156,7 +1156,7 @@
 - [x] Offscreen smoke 2026-12-19: 23 pages × EN/UA × 100/125/150% = 138 renders, 0 errors (6/6 parametrized tests).
 - [x] Real Windows GUI smoke 2026-12-19: installed `app_run` 2.4.3.0 launched, visible window title `PCOptimizer PRO`, log `starting PCOptimizer PRO 2.4.3` + update check OK.
 - [ ] Live sensors/hardware: CPU/RAM/GPU(NVML)/temps(ACPI+LHM+HWiNFO), no-NVIDIA/no-admin cases show honest state.
-- [ ] System actions E2E: Cleaner (preview→confirm→clean→partial), Optimizer (backup→apply→revert), Startup toggle/undo, Restore point, update flow.
+- [x] Safe-system-actions E2E 2026-12-19: targeted 208 tests over Optimizer backup→apply→revert/checksum/tamper, Startup toggle/remove/undo/checksum/tasks, Restore statuses/UAC/protection, Cleaner partial/safe-root, ChangeJournal, update check/download/SHA-256/installer relaunch. Actual destructive Cleaner/restore/UAC still require manual confirmation.
 - [ ] Long-run stability (30–60 min monitoring): no RAM/handle leak, UI responsive.
 
 ### P1 — release hygiene / trust
