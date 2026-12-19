@@ -278,6 +278,13 @@ def test_nvml_idle_only_is_not_throttling() -> None:
     assert gpu.throttling is False
 
 
+def test_nvml_reliability_bit_counts_as_clock_limited() -> None:
+    nvml = _FakeNvml(throttle_current=0x400, throttle_supported=0x7FF)
+    gpu = _fake_nvml_backend(nvml).collect()["gpus"][0]
+    assert gpu.throttle_reasons == 0x400
+    assert gpu.throttling is True
+
+
 def test_nvml_advanced_fields_fall_back_to_last_known_values() -> None:
     nvml = _FakeNvml(hotspot=70.0, mem_clock=6800.0, throttle_current=2, throttle_supported=3)
     backend = _fake_nvml_backend(nvml)
