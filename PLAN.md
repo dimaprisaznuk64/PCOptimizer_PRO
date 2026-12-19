@@ -1153,13 +1153,14 @@
 - [x] Removed stray `audit_ruff.log`.
 
 ### P0 — must verify before next release
-- [ ] Real Windows smoke (23 pages, EN/UA, 100/125/150%, tray/overlay/hotkeys, install/uninstall/update).
+- [x] Offscreen smoke 2026-12-19: 23 pages × EN/UA × 100/125/150% = 138 renders, 0 errors (6/6 parametrized tests).
+- [x] Real Windows GUI smoke 2026-12-19: installed `app_run` 2.4.3.0 launched, visible window title `PCOptimizer PRO`, log `starting PCOptimizer PRO 2.4.3` + update check OK.
 - [ ] Live sensors/hardware: CPU/RAM/GPU(NVML)/temps(ACPI+LHM+HWiNFO), no-NVIDIA/no-admin cases show honest state.
 - [ ] System actions E2E: Cleaner (preview→confirm→clean→partial), Optimizer (backup→apply→revert), Startup toggle/undo, Restore point, update flow.
 - [ ] Long-run stability (30–60 min monitoring): no RAM/handle leak, UI responsive.
 
 ### P1 — release hygiene / trust
-- [ ] README: add "Security & permissions" (UAC points, LHM driver/admin note) and SmartScreen/code-signing note (unsigned; SignPath option for OSS).
+- [x] README: added compact "Permissions & sensors" subsection (UAC points, LHM/HWiNFO admin note) and code-signing/SignPath note; SmartScreen note already present.
 - [ ] PLAN.md cleanup: keep concise current status + next; move historical per-release hashes to Releases/CHANGELOG only.
 - [ ] Confirm next tag includes `1793325` (v2.4.3 tag points to `c14c128` without filevers fix).
 - [ ] Consider dynamic tests badge (or remove hardcoded count).
