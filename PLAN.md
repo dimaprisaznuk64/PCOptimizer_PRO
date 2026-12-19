@@ -1143,70 +1143,35 @@
   `app_run` 2.3.5.0→2.3.6.0 (exit 0), Desktop shortcut targets `app_run`.
   All 24 `docs/screenshots/v2.3.6_*.png` regenerated (23 pages + overlay, dark/non-blank).
 
-## Next
+## Next (v2.5.0 backlog, updated 2026-12-19)
 
-- v2.3.5 carries the post-v2.3.4 visual-audit fixes above; the baseline design is
-  frozen and no structural UI changes are planned without a new request.
-- The baseline design is frozen and the 23-module / 100-150% scaling audit is
-  complete with **0 real clipping candidates**; no further structural UI changes
-  without a new request.
-- Readability follow-ups from the approved baseline are done and shipped in
-  v2.0.1; user review of the live charts / Health Score breakdown is complete.
-- v2.0.x reliability: trustworthy CPU package power / thermal-throttling source
-  only if a reliable Windows API appears.
-- `mypy` is wired into CI as non-blocking. Dev dependency stays pinned to
-  `>=1.11,<2` because mypy 2.4.1 crashed internally on this tree. All remaining
-   typing errors were fixed in `e0d244f`; `python -m mypy app` now reports
-   **Success: no issues found in 125 source files**.
-- Release v2.1.0 is published: tag `v2.1.0` points to `739123b`, GitHub Actions
-  Release run `45369199779` completed successfully, and the GitHub release has
-  `PCOptimizer_PRO_Setup_2.1.0.exe` + `PCOptimizer_PRO_2.1.0_portable.zip`.
-- Release v2.1.1: tag `a7c327e`, GitHub Actions Release run `45381697565`
-  completed successfully; assets `PCOptimizer_PRO_Setup_2.1.1.exe` +
-  `PCOptimizer_PRO_2.1.1_portable.zip` (installer sha256
-  `6a0f77bfc90c2c85f23bca27a3ef0be72abc765118fcda5070207b971449f150`).
-- Release v2.1.2: tag `v2.1.2` / `8c72666` published, but its Release CI rerun
-  failed because the tag points to pre-i18n-fix code; assets were built from
-  that old commit. Superseded by v2.1.3.
-- Release v2.1.3: tag `v2.1.3` / `f6c18c1` (over `9bdbb0c` i18n mojibake fix +
-  `e973b5d` `.editorconfig`), GitHub Actions Release run `45520158504`
-  completed successfully; assets `PCOptimizer_PRO_Setup_2.1.3.exe` +
-  `PCOptimizer_PRO_2.1.3_portable.zip` published.
-- Release v2.1.5: tag `v2.1.5` / `b6017d0`; CI Release run `45612185493`
-  (success). Assets `PCOptimizer_PRO_Setup_2.1.5.exe` (sha256
-  `e1f589f3b060d1ac805f9e16b9207b9e31abf75c4ed0f43326c8858b9685170f`) and
-  `PCOptimizer_PRO_2.1.5_portable.zip` (sha256
-  `0f439ba16eb437acbb82920036e4b03552cfb671d9c151e09b51aed4ef3cb50c`).
-- Release v2.1.6: tag `v2.1.6` / `e68c017`; CI Release run `45784515243`
-  (success). Assets `PCOptimizer_PRO_Setup_2.1.6.exe` (sha256
-  `88b01ba874c4781e8fa24be1358ce699adf26a7e83e24c46ea44773243ab2b8d`) and
-  `PCOptimizer_PRO_2.1.6_portable.zip` (sha256
-  `e0164e718a3c660264cecfffa5738c6ae52c4619e803763e392c90c17e1f1ac6`).
-- Release v2.1.7: tag `v2.1.7` / `f7f6373`; CI Release run `45901419267`
-  (success). Assets `PCOptimizer_PRO_Setup_2.1.7.exe` (sha256
-  `c4bf4222d335bfd978af15431f5133430880bc5eed2c5aa1a3a7fea30f8cc128`) and
-  `PCOptimizer_PRO_2.1.7_portable.zip` (sha256
-  `109d1dc7241720975425e3133edbed2ce2574222768358fcf2ac2b7870ebe456`).
-- Release v2.2.0: tag `v2.2.0` / `125351f`; CI Release run `45907374441`
-  (success). Assets `PCOptimizer_PRO_Setup_2.2.0.exe` (sha256
-  `574784a8f3ae0c741545d1b886247511c4eb49e3359836726ed7fe43221226f9`) and
-  `PCOptimizer_PRO_2.2.0_portable.zip` (sha256
-  `1c9cb9dc488e8d2aaca9de656356d382d4ffd6ffc31ceb6282e037c00a8d9c56`).
-- Release v2.3.0: tag `v2.3.0` / `2a227ef`; CI Release run `45975255005`
-  (success). Assets `PCOptimizer_PRO_Setup_2.3.0.exe` (sha256
-  `555c359014eb786126f096ae72fe5d4ffe3b6b1aa1bc9362de06fb1d1dbcf4f1`) and
-  `PCOptimizer_PRO_2.3.0_portable.zip` (sha256
-  `bd78f104bbc2e8a9194f69485df8e7c85f7f5c1eb79cc4c0b2f299d921eda2c0`).
-- Release v2.3.8: tag `v2.3.8` / `a596de1` (one-click update install); local exe
-  `2.3.8.0` (sha256 `037aee56b11a36485230f16caff4f736aabd85a58ac1aa4bd8b38df700d9a6e2`),
-  portable `PCOptimizer_PRO_2.3.8_portable.zip` (sha256
-  `de7348cb48905a3e8dbd8b50816a566932cc6cdc8647cf1dc000849f134b9b8e`), installer
-  `PCOptimizer_PRO_Setup_2.3.8.exe` (sha256
-  `cb4bc36562d2bd3d43da972780f50e61ea62eecc64cd03ea8a47acb38ea76038`), src zip
-  (sha256 `0fde3fdbba6d2ecb9497112f37047e341dc5d41b44cdae4f5d77b6919cab8f6a`).
-- Audit follow-ups (from `docs/AUDIT_v2.0.1.md`): B-09 is fixed — full pytest
-  single run now passes (943 / 1 skipped); B-10 is skipped by owner decision
-  (HWiNFO is not installed, live `poll_time` check is not required).
+### Done (this audit session, 2026-12-19)
+- [x] Local verification on Windows/Python 3.13.17: `compileall` OK, `ruff` clean, `mypy` Success (129 files), `pytest` **1114 passed / 2 skipped** (exit 0).
+- [x] `assets/version_info.txt` filevers/prodvers aligned to 2.4.3 (`1793325`).
+- [x] README: removed stale "Cyber HUD" + fixed typos ("Сталая/Гілкі/optimised"), design block updated to match v2.4.3 flat UI.
+- [x] `.github/workflows/release.yml`: added `mypy app` step (parity with CI).
+- [x] Removed stray `audit_ruff.log`.
+
+### P0 — must verify before next release
+- [ ] Real Windows smoke (23 pages, EN/UA, 100/125/150%, tray/overlay/hotkeys, install/uninstall/update).
+- [ ] Live sensors/hardware: CPU/RAM/GPU(NVML)/temps(ACPI+LHM+HWiNFO), no-NVIDIA/no-admin cases show honest state.
+- [ ] System actions E2E: Cleaner (preview→confirm→clean→partial), Optimizer (backup→apply→revert), Startup toggle/undo, Restore point, update flow.
+- [ ] Long-run stability (30–60 min monitoring): no RAM/handle leak, UI responsive.
+
+### P1 — release hygiene / trust
+- [ ] README: add "Security & permissions" (UAC points, LHM driver/admin note) and SmartScreen/code-signing note (unsigned; SignPath option for OSS).
+- [ ] PLAN.md cleanup: keep concise current status + next; move historical per-release hashes to Releases/CHANGELOG only.
+- [ ] Confirm next tag includes `1793325` (v2.4.3 tag points to `c14c128` without filevers fix).
+- [ ] Consider dynamic tests badge (or remove hardcoded count).
+
+### P2 — maintainability (separate commits)
+- [ ] Narrow/log `except Exception` in critical paths (update/restore/optimizer/cleaner/sensors).
+- [ ] Remove `globals().update(PALETTES[…])` in `theme.py` → explicit tokens (re-enable F821).
+- [ ] Split `app/i18n/translations.py` into `en.py`/`uk.py` (keep parity test).
+- [ ] Gradually split large UI files (`components.py`/`dashboard.py`).
+- [ ] Review/reduce `# type: ignore` (34).
+
+> Historical release hashes/details: see GitHub Releases and `CHANGELOG.md`.
 
 ## R107 safe FPS/CPU overlay (source-only, 2026-11-28)
 - Approved scope: «Базовий + PresentMon opt-in (Recommended)». Implemented the

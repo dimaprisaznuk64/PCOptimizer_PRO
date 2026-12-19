@@ -39,6 +39,9 @@ jobs:
       - name: Ruff
         run: python -m ruff check .
 
+      - name: Mypy
+        run: python -m mypy app
+
       - name: Pytest
         env:
           QT_QPA_PLATFORM: offscreen
