@@ -94,7 +94,7 @@ EN: dict[str, str] = {
     "tip_nav_health": "Health score with per-finding actions",
     "tip_nav_settings": "Language, theme, scale, alerts and updates",
     "sidebar_user_title": "Your PC is in safe hands",
-    "sidebar_user_sub": "PCOptimizer PRO v2.4.3",
+    "sidebar_user_sub": "PCOptimizer PRO v2.4.4",
     "sidebar_status_ok": "System healthy",
 
     # Top bar

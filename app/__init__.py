@@ -1,6 +1,6 @@
 ﻿"""PCOptimizer PRO application package."""
 
-__version__ = "2.4.3"
+__version__ = "2.4.4"
 
 
 def main() -> int:
