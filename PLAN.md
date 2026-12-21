@@ -2,9 +2,10 @@
 
 ## Status
 - Latest release: **v2.4.4** (tag `v2.4.4`, 2026-12-21; commit `f94c4be`). GitHub Release published by CI run `50769026388` (success) with installer + portable zip.
-- Code health (local, 2026-12-21, Windows/Python 3.13): `pytest` **1115 passed / 2 skipped** (177.66s); `ruff check .` clean; `mypy app` clean (131 files).
+- Code health (local, 2026-12-21, Windows/Python 3.13): `pytest` **1115 passed / 2 skipped** (195.37s); `ruff check .` clean with `F821` enabled globally; `mypy app` clean (131 files).
 - P0 audit closed (R140): live sensors/hardware OK without admin (`psutil/nvml/thermal`, no errors); honest no-GPU/no-admin behavior confirmed; NVML `0x400` = `nvmlClocksEventReasonReliability` (real clock limit) — UI already reports it honestly, regression test added.
 - v2.4.4 contains: version bump, 24 refreshed screenshots (23 pages + overlay), i18n catalogs split into `en.py`/`uk.py`, cleaner PLAN.md, dynamic tests badge.
+- Source-only after v2.4.4: `app/ui/theme.py` no longer uses `globals().update(PALETTES[...])`; all 34 palette tokens are explicitly initialized and refreshed via `_sync_palette()`, so Ruff `F821` stays enabled without a per-file ignore.
 - Release/build: PyInstaller onedir + Inno Setup installer; CI runs ruff + mypy + pytest and builds on `v*` tags. See [GitHub Releases](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.4) and `CHANGELOG.md` for shipped artifacts/history.
 
 Release v2.4.4 assets (CI, verified via GitHub API):
@@ -44,7 +45,7 @@ Local artifacts (built from `f94c4be`/docs HEAD):
 
 ### P2 — maintainability (separate commits)
 - [ ] Narrow/log `except Exception` in critical paths (update/restore/optimizer/cleaner/sensors).
-- [ ] Remove `globals().update(PALETTES[…])` in `theme.py` → explicit tokens (re-enable F821).
+- [x] Remove `globals().update(PALETTES[…])` in `theme.py` → explicit tokens + `_sync_palette()`; per-file F821 ignore removed (source-only, pending push).
 - [x] Split `app/i18n/translations.py` into `en.py`/`uk.py` (shipped in v2.4.4, parity test kept).
 - [ ] Gradually split large UI files (`components.py`/`dashboard.py`).
 - [ ] Review/reduce `# type: ignore` (34).

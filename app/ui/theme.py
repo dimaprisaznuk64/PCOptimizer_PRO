@@ -343,43 +343,42 @@ THEME_LABELS: dict[str, str] = {
     "AMOLED": "AMOLED Neon",
 }
 
-BG: str
-PANEL: str
-PANEL_ALT: str
-BORDER: str
-BORDER_HI: str
-TEXT: str
-TEXT_DIM: str
-ACCENT: str
-ACCENT_HOVER: str
-ACCENT_TINT: str
-ACCENT_PRESSED: str
-ON_ACCENT: str
-DANGER: str
-OK: str
-WARN: str
-SIDEBAR_TOP: str
-SIDEBAR_BOTTOM: str
-HOVER: str
-DANGER_BG: str
-DANGER_BORDER: str
-DANGER_BG_HOVER: str
-OK_BG: str
-WARN_BG: str
-HERO_TOP: str
-BRAND_A: str
-BRAND_B: str
-GLOW_A: str
-GLOW_B: str
-GLOW_ALPHA_A: int
-GLOW_ALPHA_B: int
-C1: str
-C2: str
-C3: str
-C4: str
-
-
 DEFAULT_THEME = "TITANIUM"
+
+BG: str = PALETTES[DEFAULT_THEME]["BG"]
+PANEL: str = PALETTES[DEFAULT_THEME]["PANEL"]
+PANEL_ALT: str = PALETTES[DEFAULT_THEME]["PANEL_ALT"]
+BORDER: str = PALETTES[DEFAULT_THEME]["BORDER"]
+BORDER_HI: str = PALETTES[DEFAULT_THEME]["BORDER_HI"]
+TEXT: str = PALETTES[DEFAULT_THEME]["TEXT"]
+TEXT_DIM: str = PALETTES[DEFAULT_THEME]["TEXT_DIM"]
+ACCENT: str = PALETTES[DEFAULT_THEME]["ACCENT"]
+ACCENT_HOVER: str = PALETTES[DEFAULT_THEME]["ACCENT_HOVER"]
+ACCENT_TINT: str = PALETTES[DEFAULT_THEME]["ACCENT_TINT"]
+ACCENT_PRESSED: str = PALETTES[DEFAULT_THEME]["ACCENT_PRESSED"]
+ON_ACCENT: str = PALETTES[DEFAULT_THEME]["ON_ACCENT"]
+DANGER: str = PALETTES[DEFAULT_THEME]["DANGER"]
+OK: str = PALETTES[DEFAULT_THEME]["OK"]
+WARN: str = PALETTES[DEFAULT_THEME]["WARN"]
+SIDEBAR_TOP: str = PALETTES[DEFAULT_THEME]["SIDEBAR_TOP"]
+SIDEBAR_BOTTOM: str = PALETTES[DEFAULT_THEME]["SIDEBAR_BOTTOM"]
+HOVER: str = PALETTES[DEFAULT_THEME]["HOVER"]
+DANGER_BG: str = PALETTES[DEFAULT_THEME]["DANGER_BG"]
+DANGER_BORDER: str = PALETTES[DEFAULT_THEME]["DANGER_BORDER"]
+DANGER_BG_HOVER: str = PALETTES[DEFAULT_THEME]["DANGER_BG_HOVER"]
+OK_BG: str = PALETTES[DEFAULT_THEME]["OK_BG"]
+WARN_BG: str = PALETTES[DEFAULT_THEME]["WARN_BG"]
+HERO_TOP: str = PALETTES[DEFAULT_THEME]["HERO_TOP"]
+BRAND_A: str = PALETTES[DEFAULT_THEME]["BRAND_A"]
+BRAND_B: str = PALETTES[DEFAULT_THEME]["BRAND_B"]
+GLOW_A: str = PALETTES[DEFAULT_THEME]["GLOW_A"]
+GLOW_B: str = PALETTES[DEFAULT_THEME]["GLOW_B"]
+GLOW_ALPHA_A: int = PALETTES[DEFAULT_THEME]["GLOW_ALPHA_A"]
+GLOW_ALPHA_B: int = PALETTES[DEFAULT_THEME]["GLOW_ALPHA_B"]
+C1: str = PALETTES[DEFAULT_THEME]["C1"]
+C2: str = PALETTES[DEFAULT_THEME]["C2"]
+C3: str = PALETTES[DEFAULT_THEME]["C3"]
+C4: str = PALETTES[DEFAULT_THEME]["C4"]
 
 
 def saved_theme() -> str:
@@ -406,10 +405,53 @@ def saved_theme() -> str:
     return name if name in PALETTES else DEFAULT_THEME
 
 
+_TOKEN_NAMES = (
+    "BG",
+    "PANEL",
+    "PANEL_ALT",
+    "BORDER",
+    "BORDER_HI",
+    "TEXT",
+    "TEXT_DIM",
+    "ACCENT",
+    "ACCENT_HOVER",
+    "ACCENT_TINT",
+    "ACCENT_PRESSED",
+    "ON_ACCENT",
+    "DANGER",
+    "OK",
+    "WARN",
+    "SIDEBAR_TOP",
+    "SIDEBAR_BOTTOM",
+    "HOVER",
+    "DANGER_BG",
+    "DANGER_BORDER",
+    "DANGER_BG_HOVER",
+    "OK_BG",
+    "WARN_BG",
+    "HERO_TOP",
+    "BRAND_A",
+    "BRAND_B",
+    "GLOW_A",
+    "GLOW_B",
+    "GLOW_ALPHA_A",
+    "GLOW_ALPHA_B",
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+)
+
+def _sync_palette() -> None:
+    palette = PALETTES[CURRENT_THEME]
+    for name in _TOKEN_NAMES:
+        globals()[name] = palette[name]
+
+
 CURRENT_THEME: str = globals().get("CURRENT_THEME") or saved_theme()
 if CURRENT_THEME not in PALETTES:
     CURRENT_THEME = saved_theme()
-globals().update(PALETTES[CURRENT_THEME])
+_sync_palette()
 
 
 def set_theme(name: str) -> str:
@@ -420,7 +462,7 @@ def set_theme(name: str) -> str:
     if name not in PALETTES:
         name = DEFAULT_THEME
     CURRENT_THEME = name
-    globals().update(PALETTES[CURRENT_THEME])
+    _sync_palette()
     return CURRENT_THEME
 
 UI_FONTS = '"Geist", "Segoe UI Variable Text", "Segoe UI", sans-serif'
