@@ -11,6 +11,13 @@ Release v2.4.4 assets (CI, verified via GitHub API):
 - `PCOptimizer_PRO_Setup_2.4.4.exe` — 43,483,404 B, sha256 `50996754fb4706864b3bc0e52d08631c7b78bb520d9405fab6a33459eda507b1`
 - `PCOptimizer_PRO_2.4.4_portable.zip` — 62,422,546 B, sha256 `d0b78014d915a3e00a8b6c82a938285176137dd0a1c8ab987b1d844447c48a4f`
 
+Local artifacts (built from `f94c4be`/docs HEAD):
+- exe `dist/PCOptimizer_PRO/PCOptimizer_PRO.exe` — 5,855,886 B, sha256 `a7fb5332a58adf63cca5adcccef1294104c1cd5c53edc3b2a8706b818ddc3763`
+- portable `dist/PCOptimizer_PRO_2.4.4_portable.zip` — 54,406,170 B, sha256 `68c69495f35d061fe52b7a020dae55978ffd82dcfb91b07b1cdd5f396458d727`
+- installer `dist/installer/PCOptimizer_PRO_Setup_2.4.4.exe` — 39,995,945 B, sha256 `bcb0eaa1c499f88e8fea73d9af009e220182d6a3fa783737446ce5fc6eb09d28`
+- source `dist/PCOptimizer_PRO_src_v2.4.4.zip` — 8,766,878 B, sha256 `902b689c03a3b63f4aeea37eb06339fd35bd2082413bbe544ab57f09f253f5b6`
+- CI installer downloaded, hash-verified, silently upgraded `app_run` 2.4.3.0 → 2.4.4.0 (`installer_exit=0`); installed exe smoke: alive, log `starting PCOptimizer PRO 2.4.4`. Stale 2.4.3 artifacts removed from `dist/`.
+
 ## Next (v2.5.0 backlog, updated 2026-12-21)
 
 ### Done (this audit session, 2026-12-19)
