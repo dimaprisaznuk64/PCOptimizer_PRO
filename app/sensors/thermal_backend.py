@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import threading
 from time import monotonic
 from typing import Any
@@ -18,6 +19,8 @@ from .temperature_names import (
 )
 from .types import ThermalStat
 
+log = logging.getLogger("pcoptimizer.sensors.thermal")
+
 _TTL_S = 2.0
 _LHM_NAMESPACES = ("root\\LibreHardwareMonitor", "root\\OpenHardwareMonitor")
 _SOURCE_PRIORITY = {"hwinfo": 5, "lhm": 4, "lhm_pythonnet": 3, "wmi_acpi": 1}
@@ -29,7 +32,7 @@ def _is_admin() -> bool:
         import ctypes
 
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except Exception:
+    except (AttributeError, OSError):
         return False
 
 
@@ -186,6 +189,7 @@ class ThermalBackend(Backend):
                     return stat
                 errors.append(f"{namespace}: no target sensors")
             except Exception as exc:
+                log.debug("thermal LHM namespace %s failed", namespace, exc_info=True)
                 errors.append(f"{namespace}: {exc}")
         raise SensorUnavailable("; ".join(errors) or "no LHM WMI sensors")
 
@@ -202,17 +206,20 @@ class ThermalBackend(Backend):
             try:
                 stats.append(self._hwinfo())
             except Exception as exc:
+                log.debug("thermal HWiNFO read failed", exc_info=True)
                 notes.append(f"HWiNFO: {exc}")
 
         if self._lhm_reader is not None:
             try:
                 stats.append(self._pythonnet())
             except Exception as exc:
+                log.debug("thermal pythonnet LHM read failed", exc_info=True)
                 notes.append(f"LHM: {exc}")
 
         try:
             stats.append(self._acpi())
         except Exception as exc:
+            log.debug("thermal ACPI read failed", exc_info=True)
             if not _is_admin() and ("denied" in str(exc).lower() or "0x80041003" in str(exc)):
                 notes.append("ACPI: access denied; restart as administrator to read system zones")
             else:
@@ -220,6 +227,7 @@ class ThermalBackend(Backend):
             try:
                 stats.append(self._lhm())
             except Exception as exc2:
+                log.debug("thermal WMI LHM fallback failed", exc_info=True)
                 notes.append(f"LHM WMI: {exc2}")
 
         if not stats:

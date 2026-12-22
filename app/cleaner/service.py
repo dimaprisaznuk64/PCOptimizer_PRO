@@ -3,6 +3,7 @@ from __future__ import annotations
 import ctypes
 import glob
 import heapq
+import logging
 import os
 import re
 import subprocess
@@ -13,6 +14,8 @@ from dataclasses import dataclass
 from app.changes import ChangeJournal
 from app.cleaner.whitelist import CleanerWhitelist
 from app.winpaths import POWERSHELL_PATH, PS_UTF8_PREFIX, decode_process_output
+
+log = logging.getLogger("pcoptimizer.cleaner")
 
 RECYCLE_BIN_ID = "recycle_bin"
 STANDBY_CACHE_ID = "standby_cache"
@@ -359,6 +362,7 @@ class CleanerService:
         try:
             outcome = self._clean(target, known_bytes, known_files)
         except Exception as exc:
+            log.exception("clean failed: %s", target.id)
             self._journal.try_record(
                 operation="cleaner.clean",
                 outcome="error",
@@ -591,7 +595,8 @@ class CleanerService:
                 text=False,
                 timeout=30,
             )
-        except Exception as e:
+        except (OSError, subprocess.TimeoutExpired) as e:
+            log.warning("recycle bin scan failed: %s", e, exc_info=True)
             return ScanResult(target.id, 0, 0, str(e))
         if out.returncode != 0:
             stderr = decode_process_output(out.stderr or b"")
@@ -620,7 +625,8 @@ class CleanerService:
             shell32.SHEmptyRecycleBinW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint]
             shell32.SHEmptyRecycleBinW.restype = ctypes.c_long
             rc = shell32.SHEmptyRecycleBinW(None, None, 0x1 | 0x2 | 0x4)
-        except Exception as e:
+        except (AttributeError, OSError) as e:
+            log.warning("recycle bin cleanup failed: %s", e, exc_info=True)
             return CleanOutcome(target.id, 0, 0, 0, str(e))
         if rc < 0:
             return CleanOutcome(target.id, 0, 0, 0, f"SHEmptyRecycleBin failed (0x{rc & 0xFFFFFFFF:08X})")

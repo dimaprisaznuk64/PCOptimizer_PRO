@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import re
 import urllib.parse
 import urllib.request
@@ -12,6 +13,8 @@ from typing import Any
 from app.settings import data_root
 
 from .service import RELEASES_PAGE, UpdateInfo
+
+log = logging.getLogger("pcoptimizer.update")
 
 MAX_INSTALLER_BYTES = 250 * 1024 * 1024
 MIN_INSTALLER_BYTES = 1024 * 1024
@@ -111,6 +114,7 @@ def download_installer(
         _discard(temp)
         raise
     except Exception as exc:
+        log.warning("installer download failed: %s", exc, exc_info=True)
         _discard(temp)
         raise UpdateDownloadError(str(exc) or type(exc).__name__) from exc
     return target

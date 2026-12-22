@@ -180,7 +180,7 @@ class UpdateService:
             payload = self._fetcher(self._api_url, self._timeout)
         except Exception as exc:  # network/API failures must never crash the app
             message = str(exc) or type(exc).__name__
-            log.warning("update check failed: %s", message)
+            log.warning("update check failed: %s", message, exc_info=True)
             return UpdateInfo(self._current, error=message)
 
         tag = str(payload.get("tag_name") or "").strip()

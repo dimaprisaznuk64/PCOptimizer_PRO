@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import sys
 import threading
@@ -13,6 +14,8 @@ from .temperature_names import (
     raw_temperature_kind,
     temperature_priority,
 )
+
+log = logging.getLogger("pcoptimizer.sensors.lhm")
 
 _DLL_NAMES = (
     "LibreHardwareMonitorLib",
@@ -142,6 +145,7 @@ class LhmReader:
                 self.last_error = ""
                 return result or None
             except Exception as exc:
+                log.debug("LHM read failed", exc_info=True)
                 self.last_error = str(exc) or type(exc).__name__
                 return None
 
@@ -152,4 +156,4 @@ class LhmReader:
                 try:
                     computer.Close()  # type: ignore[attr-defined]
                 except Exception:
-                    pass
+                    log.debug("LHM close failed", exc_info=True)

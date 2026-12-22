@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from time import time
 
@@ -10,6 +11,8 @@ from .nvml_backend import NvmlBackend
 from .psutil_backend import PsutilBackend
 from .thermal_backend import ThermalBackend
 from .types import Snapshot
+
+log = logging.getLogger("pcoptimizer.sensors.manager")
 
 AUTO_BACKENDS = (PsutilBackend, NvmlBackend, ThermalBackend)
 
@@ -54,6 +57,7 @@ class SensorManager:
             try:
                 part = backend.collect()
             except Exception as e:
+                log.debug("sensor backend %s failed", backend.name, exc_info=True)
                 if backend.name != "thermal":
                     errors[backend.name] = str(e) or type(e).__name__
                 continue
@@ -68,4 +72,4 @@ class SensorManager:
             try:
                 backend.close()
             except Exception:
-                pass
+                log.debug("sensor backend %s close failed", backend.name, exc_info=True)
