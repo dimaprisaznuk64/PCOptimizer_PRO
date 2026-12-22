@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -275,3 +276,231 @@ def test_migration_replaces_corrupt_destination(tmp_path, monkeypatch) -> None:
     restored = json.loads((root / "optimizer_backup.json").read_text(encoding="utf-8"))
     assert restored["profile"] == "GAMING"
     assert list(root.glob("optimizer_backup.json.corrupt-*"))
+
+
+def test_migration_recovers_directory_backup_after_interrupted_swap(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    (root / ".logs.123.bak").mkdir()
+    (root / ".logs.123.bak" / "old.log").write_text("old", encoding="utf-8")
+    (root / ".logs.123.tmp").mkdir()
+    (root / ".logs.123.tmp" / "new.log").write_text("new", encoding="utf-8")
+
+    assert settings_service._migrate_legacy(root) == root
+    assert (root / "logs" / "old.log").read_text(encoding="utf-8") == "old"
+    assert not list(root.glob(".logs.*"))
+
+
+def test_migration_promotes_complete_ready_directory_temp(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    (root / ".startup_backup.555.tmp").mkdir()
+    (root / ".startup_backup.555.tmp" / "history.jsonl").write_text("{}\n", encoding="utf-8")
+    (root / ".startup_backup.555.tmp.ready").write_text("ready\n", encoding="ascii")
+
+    settings_service._migrate_legacy(root)
+    assert (root / "startup_backup" / "history.jsonl").exists()
+    assert not list(root.glob(".startup_backup.*"))
+
+
+def test_migration_discards_incomplete_directory_temp(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    (root / ".logs.777.tmp").mkdir()
+    (root / ".logs.777.tmp" / "partial.log").write_text("part", encoding="utf-8")
+
+    settings_service._migrate_legacy(root)
+    assert not (root / "logs").exists()
+    assert not list(root.glob(".logs.*"))
+
+
+def test_migration_cleans_leftovers_without_touching_existing_dir(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    (root / "logs").mkdir(parents=True)
+    (root / "logs" / "current.log").write_text("keep", encoding="utf-8")
+    (root / ".logs.1.bak").mkdir()
+    (root / ".logs.2.tmp").mkdir()
+
+    settings_service._migrate_legacy(root)
+    assert (root / "logs" / "current.log").read_text(encoding="utf-8") == "keep"
+    assert not list(root.glob(".logs.*"))
+
+
+def test_migration_recovers_valid_file_temp_and_discards_invalid(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    (root / ".settings.json.42.tmp").write_text(
+        json.dumps({"theme": "CYBER"}), encoding="utf-8"
+    )
+    (root / ".optimizer_backup.json.43.tmp").write_text("{ broken", encoding="utf-8")
+
+    settings_service._migrate_legacy(root)
+    assert json.loads((root / "settings.json").read_text(encoding="utf-8"))["theme"] == "CYBER"
+    assert not (root / "optimizer_backup.json").exists()
+    assert not list(root.glob(".*.tmp"))
+
+
+def test_migration_recovers_file_from_valid_backup_without_target(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    (root / ".settings.json.1.bak").write_text(
+        json.dumps({"theme": "ARCTIC"}), encoding="utf-8"
+    )
+
+    assert settings_service._migrate_legacy(root) == root
+    assert json.loads((root / "settings.json").read_text(encoding="utf-8"))["theme"] == "ARCTIC"
+    assert not list(root.glob(".settings.json.*"))
+
+
+def test_migration_recovers_valid_backup_over_corrupt_target_and_bad_temp(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    (root / "settings.json").write_text("{ broken", encoding="utf-8")
+    (root / ".settings.json.1.tmp").write_text("{ also broken", encoding="utf-8")
+    (root / ".settings.json.2.bak").write_text(
+        json.dumps({"theme": "TITANIUM"}), encoding="utf-8"
+    )
+
+    assert settings_service._migrate_legacy(root) == root
+    assert json.loads((root / "settings.json").read_text(encoding="utf-8"))["theme"] == "TITANIUM"
+    assert list(root.glob("settings.json.corrupt-*"))
+    assert not list(root.glob(".settings.json.*"))
+
+
+def test_migration_picks_newest_valid_candidate_and_ignores_invalid(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    old_tmp = root / ".settings.json.1.tmp"
+    old_tmp.write_text(json.dumps({"theme": "CYBER"}), encoding="utf-8")
+    new_bak = root / ".settings.json.2.bak"
+    new_bak.write_text(json.dumps({"theme": "TITANIUM"}), encoding="utf-8")
+    invalid = root / ".settings.json.3.tmp"
+    invalid.write_text("{ broken", encoding="utf-8")
+    os.utime(old_tmp, (100, 100))
+    os.utime(new_bak, (200, 200))
+    os.utime(invalid, (300, 300))
+
+    assert settings_service._recover_staged_migration(root)
+    assert json.loads((root / "settings.json").read_text(encoding="utf-8"))["theme"] == "TITANIUM"
+    assert not list(root.glob(".settings.json.*"))
+
+
+def test_migration_rejects_json_with_wrong_shape(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    (root / ".settings.json.1.tmp").write_text("[]", encoding="utf-8")
+    (root / ".settings.json.2.bak").write_text(
+        json.dumps({"theme": "TITANIUM"}), encoding="utf-8"
+    )
+
+    assert settings_service._recover_staged_migration(root)
+    restored = json.loads((root / "settings.json").read_text(encoding="utf-8"))
+    assert restored["theme"] == "TITANIUM"
+
+
+def test_recovery_replace_failure_keeps_candidates_and_retries(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    candidate = root / ".settings.json.1.bak"
+    candidate.write_text(json.dumps({"theme": "ARCTIC"}), encoding="utf-8")
+    real_replace = os.replace
+
+    def fail_replace(src, dst):
+        raise OSError("disk busy")
+
+    monkeypatch.setattr(settings_service.os, "replace", fail_replace)
+    settings_service._migrate_legacy(root)
+    assert candidate.exists()
+    assert not (root / "settings.json").exists()
+    assert str(root) not in settings_service._migrated_roots
+
+    monkeypatch.setattr(settings_service.os, "replace", real_replace)
+    settings_service._migrate_legacy(root)
+    assert json.loads((root / "settings.json").read_text(encoding="utf-8"))["theme"] == "ARCTIC"
+    assert not candidate.exists()
+
+
+def test_recovery_fails_closed_when_corrupt_target_cannot_be_quarantined(
+    tmp_path, monkeypatch
+) -> None:
+    root = tmp_path / "new_data"
+    root.mkdir()
+    target = root / "settings.json"
+    target.write_text("{ broken", encoding="utf-8")
+    candidate = root / ".settings.json.1.bak"
+    candidate.write_text(json.dumps({"theme": "ARCTIC"}), encoding="utf-8")
+    monkeypatch.setattr(settings_service, "_quarantine_file", lambda path: None)
+
+    assert not settings_service._recover_staged_migration(root)
+    assert target.read_text(encoding="utf-8") == "{ broken"
+    assert candidate.exists()
+
+
+def test_recovery_is_idempotent_and_removes_orphan_ready_marker(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    candidate = root / ".settings.json.1.bak"
+    candidate.write_text(json.dumps({"theme": "TITANIUM"}), encoding="utf-8")
+    orphan = root / ".logs.123.tmp.ready"
+    orphan.write_text("ready\n", encoding="ascii")
+
+    assert settings_service._recover_staged_migration(root)
+    assert settings_service._recover_staged_migration(root)
+    assert json.loads((root / "settings.json").read_text(encoding="utf-8"))["theme"] == "TITANIUM"
+    assert not orphan.exists()
+
+
+def test_directory_recovery_prefers_rollback_backup_and_cleans_ready_temp(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "legacy"))
+    root = tmp_path / "new_data"
+    root.mkdir()
+    backup = root / ".logs.1.bak"
+    backup.mkdir()
+    (backup / "old.log").write_text("old", encoding="utf-8")
+    ready = root / ".logs.2.tmp"
+    ready.mkdir()
+    (ready / "new.log").write_text("new", encoding="utf-8")
+    (root / ".logs.2.tmp.ready").write_text("ready\n", encoding="ascii")
+
+    assert settings_service._recover_staged_migration(root)
+    assert (root / "logs" / "old.log").read_text(encoding="utf-8") == "old"
+    assert not list(root.glob(".logs.*"))
+
+
+def test_atomic_copytree_leaves_no_staging_artifacts(tmp_path) -> None:
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "file.txt").write_text("data", encoding="utf-8")
+    dst = tmp_path / "dst"
+    settings_service._atomic_copytree(src, dst)
+    assert (dst / "file.txt").read_text(encoding="utf-8") == "data"
+    assert not list(tmp_path.glob(".dst.*"))

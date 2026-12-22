@@ -582,9 +582,15 @@ class CleanerService:
             "$sum=[uint64]0;"
             "foreach($it in $its){"
             "$p=$it.Path;"
+            "$len=$null;"
             "if($p -and (Test-Path -LiteralPath $p)){"
-            "try{$sum += [uint64](Get-Item -LiteralPath $p -Force).Length}catch{}"
-            "}else{$sz=[int64]$it.Size;if($sz -gt 0){$sum += [uint64]$sz}}"
+            "try{"
+            "$gi=Get-Item -LiteralPath $p -Force;"
+            "if(-not $gi.PSIsContainer){$len=$gi.Length}"
+            "}catch{}"
+            "}"
+            "if($null -ne $len -and [uint64]$len -gt 0){$sum += [uint64]$len}"
+            "else{$sz=[int64]$it.Size;if($sz -gt 0){$sum += [uint64]$sz}}"
             "}"
             'Write-Output ("{0};{1}" -f $its.Count, $sum)'
         )

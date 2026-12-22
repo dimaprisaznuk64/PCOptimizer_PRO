@@ -2,8 +2,8 @@
 
 ## Status
 - Latest release: **v2.4.5** (tag `v2.4.5`, 2026-12-22; commit `9e7506f`). GitHub Release published by CI run `51006298029` (success) with installer + portable zip.
-- Code health (local, 2026-12-22, Windows/Python 3.13): `pytest` **1115 passed / 2 skipped** (221.66s); `ruff check .` clean; `mypy app` clean (131 files).
-- v2.4.5 contains: reliability/logging batch (`d2ecea5`) — narrow `except` clauses + logging with tracebacks in Cleaner (recycle-bin scan/clean), sensors (LHM, thermal, manager) and update check/download; version bump, 24 refreshed screenshots (23 pages + overlay).
+- Code health (local, 2026-12-22, Windows/Python 3.13): `pytest` **1138 passed / 2 skipped** (321.20s); `ruff check .` clean; `mypy app` clean (134 files).
+- Working tree (unreleased, pending commit): PCO-AUD reliability fixes (restore/update/journal/settings), UI split into `cards.py`/`charts.py`/`dashboard_widgets.py`, Optimizer HAGS backup re-read, Cleaner recycle-bin size fallback, and full Settings migration recovery hardening (`.bak` fallback, shape validation, fail-closed quarantine, orphan marker cleanup).
 - `app/ui/theme.py` uses explicit palette tokens + `_sync_palette()` (no `globals().update`), Ruff `F821` enabled globally.
 - Release/build: PyInstaller onedir + Inno Setup installer; CI runs ruff + mypy + pytest and builds on `v*` tags. See [GitHub Releases](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.5) and `CHANGELOG.md` for shipped artifacts/history.
 
@@ -46,7 +46,7 @@ Local artifacts (built from `9e7506f` HEAD):
 - [x] Narrow/log `except Exception` in critical paths (update/restore/optimizer/cleaner/sensors) — shipped in v2.4.5 (`d2ecea5`).
 - [x] Remove `globals().update(PALETTES[…])` in `theme.py` → explicit tokens + `_sync_palette()`; per-file F821 ignore removed (source-only, pending push).
 - [x] Split `app/i18n/translations.py` into `en.py`/`uk.py` (shipped in v2.4.4, parity test kept).
-- [ ] Gradually split large UI files (`components.py`/`dashboard.py`).
-- [ ] Review/reduce `# type: ignore` (34).
+- [x] Split large UI files (`components.py`/`dashboard.py`) into `cards.py`, `charts.py`, `dashboard_widgets.py` (working tree, pending commit).
+- [x] Review/reduce `# type: ignore` (0 remaining; mypy clean on 134 files).
 
 > Historical release hashes/details: see GitHub Releases and `CHANGELOG.md`.

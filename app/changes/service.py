@@ -351,10 +351,12 @@ class ChangeJournal:
                 errors.append(f"line {number}: checksum mismatch")
             prev = entry.hash
             entries.append(entry)
-        errors.extend(self._tail_errors(entries))
+        errors.extend(self._tail_errors(entries, chain_ok=not errors))
         return entries, tuple(errors)
 
-    def _tail_errors(self, entries: list[ChangeEntry]) -> list[str]:
+    def _tail_errors(
+        self, entries: list[ChangeEntry], *, chain_ok: bool = True
+    ) -> list[str]:
         anchor = tail_anchor_path(self.store)
         if not anchor.exists():
             return []
@@ -381,6 +383,23 @@ class ChangeJournal:
         ):
             return ["tail anchor is invalid"]
         expected_hash = entries[-1].hash if entries else GENESIS_HASH
-        if count != len(entries) or not hmac.compare_digest(digest, expected_hash.casefold()):
-            return ["tail anchor mismatch (possible truncation)"]
-        return []
+        if count == len(entries) and hmac.compare_digest(digest, expected_hash.casefold()):
+            return []
+        # A crash between the journal fsync and the anchor replace leaves the
+        # anchor one or more entries behind an otherwise valid chain. Roll the
+        # anchor forward only when it matches an exact earlier prefix; a shorter
+        # journal (truncation) or tampered tail still fails closed.
+        if chain_ok and count <= len(entries):
+            prefix_hash = entries[count - 1].hash if count else GENESIS_HASH
+            if hmac.compare_digest(digest, prefix_hash.casefold()):
+                try:
+                    write_tail_anchor(self.store, len(entries), expected_hash)
+                except OSError as exc:
+                    _LOG.warning("cannot advance journal tail anchor: %s", exc)
+                else:
+                    _LOG.warning(
+                        "journal tail anchor was behind the journal; advanced to %d entries",
+                        len(entries),
+                    )
+                return []
+        return ["tail anchor mismatch (possible truncation)"]

@@ -70,16 +70,51 @@ def test_integrity_detects_tail_truncation(tmp_path) -> None:
     anchor = tail_anchor_path(store)
     assert json.loads(anchor.read_text(encoding="ascii"))["count"] == 2
 
-    data = json.loads(anchor.read_text(encoding="ascii"))
-    data["count"] = 1
-    data["hash"] = journal.entries()[-1].hash
-    anchor.write_text(json.dumps(data), encoding="ascii")
+    # Drop the last entry while the anchor still commits to two entries.
+    lines = store.read_text(encoding="utf-8").splitlines()
+    store.write_text(lines[0] + "\n", encoding="utf-8")
 
     integrity = journal.integrity()
     assert integrity.ok is False
     assert any("tail anchor mismatch" in error for error in integrity.errors)
     with pytest.raises(ChangeJournalError):
         journal.record(operation="cleaner.clean")
+
+
+def test_tail_anchor_rolls_forward_after_crash_between_append_and_anchor(tmp_path) -> None:
+    store = tmp_path / "system_changes.jsonl"
+    journal = ChangeJournal(store=store)
+    journal.record(operation="optimizer.apply")
+    anchor = tail_anchor_path(store)
+    stale_anchor = anchor.read_text(encoding="ascii")
+    second = journal.record(operation="startup.remove")
+
+    # Simulate a crash after the journal fsync but before the anchor replace.
+    anchor.write_text(stale_anchor, encoding="ascii")
+    integrity = journal.integrity()
+    assert integrity.ok is True
+    assert integrity.entries == 2
+    data = json.loads(anchor.read_text(encoding="ascii"))
+    assert data == {"count": 2, "hash": second.hash}
+
+
+def test_tail_anchor_roll_forward_does_not_hide_tampering(tmp_path) -> None:
+    store = tmp_path / "system_changes.jsonl"
+    journal = ChangeJournal(store=store)
+    journal.record(operation="optimizer.apply")
+    anchor = tail_anchor_path(store)
+    stale_anchor = anchor.read_text(encoding="ascii")
+    journal.record(operation="startup.remove")
+    anchor.write_text(stale_anchor, encoding="ascii")
+
+    raw = store.read_text(encoding="utf-8")
+    store.write_text(raw.replace("startup.remove", "startup.tampered"), encoding="utf-8")
+
+    integrity = journal.integrity()
+    assert integrity.ok is False
+    assert any("checksum mismatch" in error for error in integrity.errors)
+    # The anchor must stay at the last verified prefix, not advance over bad data.
+    assert json.loads(anchor.read_text(encoding="ascii"))["count"] == 1
 
 
 def test_legacy_journal_without_tail_is_accepted_and_upgraded(tmp_path) -> None:

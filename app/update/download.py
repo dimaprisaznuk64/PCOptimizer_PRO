@@ -19,7 +19,12 @@ log = logging.getLogger("pcoptimizer.update")
 MAX_INSTALLER_BYTES = 250 * 1024 * 1024
 MIN_INSTALLER_BYTES = 1024 * 1024
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
-_ALLOWED_HOSTS = {"github.com", "www.github.com", "objects.githubusercontent.com"}
+_ALLOWED_HOSTS = {
+    "github.com",
+    "www.github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+}
 _RESERVED_NAMES = {
     "con", "prn", "aux", "nul",
     *(f"com{i}" for i in range(1, 10)),

@@ -33,6 +33,12 @@ Fetcher = Callable[[str, float], dict[str, object]]
 
 _GITHUB_PAGE_HOSTS = {"github.com", "www.github.com"}
 _API_HOSTS = {"api.github.com", "github.com"}
+_ASSET_HOSTS = {
+    "github.com",
+    "www.github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+}
 _MAX_JSON_BYTES = 2 * 1024 * 1024
 
 
@@ -139,9 +145,7 @@ def _find_asset(
         if _asset_version(name) != latest:
             continue
         parsed = urllib.parse.urlparse(url)
-        if parsed.scheme != "https" or parsed.netloc.lower() not in {
-            "github.com", "www.github.com", "objects.githubusercontent.com"
-        }:
+        if parsed.scheme != "https" or parsed.netloc.lower() not in _ASSET_HOSTS:
             continue
         digest = _asset_sha256(asset)
         if not digest:

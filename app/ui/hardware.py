@@ -45,8 +45,8 @@ _MISSING = "—"
 # Fixed column widths keep the tables shrinkable on narrow windows - with
 # ``ResizeToContents`` a long serial or part number would force the page
 # into a horizontal scrollbar. The column marked "stretch" takes the slack.
-_MEM_WIDTHS = {0: 62, 1: 92, 2: 84, 3: 84, 4: "stretch", 5: 120}
-_DISK_WIDTHS = {0: "stretch", 1: 92, 2: 96, 3: 84, 4: 120}
+_MEM_WIDTHS: dict[int, int | str] = {0: 62, 1: 92, 2: 84, 3: 84, 4: "stretch", 5: 120}
+_DISK_WIDTHS: dict[int, int | str] = {0: "stretch", 1: 92, 2: 96, 3: 84, 4: 120}
 
 
 def _val(text: str) -> str:
@@ -116,16 +116,16 @@ class HardwarePage(QWidget):
 
         mem_widths: dict[int, int | QHeaderView.ResizeMode] = {}
         for k, v in _MEM_WIDTHS.items():
-            if v == "stretch":
+            if isinstance(v, str):
                 mem_widths[k] = QHeaderView.ResizeMode.Stretch
             else:
-                mem_widths[k] = int(v)  # type: ignore[call-overload]
+                mem_widths[k] = v
         disk_widths: dict[int, int | QHeaderView.ResizeMode] = {}
         for k, v in _DISK_WIDTHS.items():
-            if v == "stretch":
+            if isinstance(v, str):
                 disk_widths[k] = QHeaderView.ResizeMode.Stretch
             else:
-                disk_widths[k] = int(v)  # type: ignore[call-overload]
+                disk_widths[k] = v
         self.modules_card, self.modules_title, self.modules_table = self._make_table(
             "hw_modules", MEM_COLUMN_KEYS, "hw_empty", mem_widths
         )

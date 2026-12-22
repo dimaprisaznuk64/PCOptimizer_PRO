@@ -112,13 +112,23 @@ def _atomic_copytree(src: Path, dst: Path) -> None:
     """Stage a directory copy, then swap it in atomically."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(f".{dst.name}.{os.getpid()}.tmp")
+    marker = tmp.with_name(f"{tmp.name}.ready")
     backup = dst.with_name(f".{dst.name}.{os.getpid()}.bak")
     if tmp.exists():
         shutil.rmtree(tmp)
+    if marker.exists():
+        marker.unlink(missing_ok=True)
     if backup.exists():
         shutil.rmtree(backup)
     try:
         shutil.copytree(src, tmp, dirs_exist_ok=True)
+        # The marker is written only after the whole tree is staged; recovery
+        # can therefore promote a complete temp copy after a crash and discard
+        # an incomplete one.
+        with marker.open("w", encoding="ascii") as fh:
+            fh.write("ready\n")
+            fh.flush()
+            os.fsync(fh.fileno())
         if dst.exists():
             os.replace(dst, backup)
         try:
@@ -127,9 +137,11 @@ def _atomic_copytree(src: Path, dst: Path) -> None:
             if backup.exists() and not dst.exists():
                 os.replace(backup, dst)
             raise
+        marker.unlink(missing_ok=True)
         if backup.exists():
             shutil.rmtree(backup, ignore_errors=True)
     except OSError:
+        marker.unlink(missing_ok=True)
         shutil.rmtree(tmp, ignore_errors=True)
         if backup.exists() and not dst.exists():
             try:
@@ -139,19 +151,24 @@ def _atomic_copytree(src: Path, dst: Path) -> None:
         raise
 
 
-def _valid_json_file(path: Path) -> bool:
+def _valid_json_file(path: Path, expected_type: type | tuple[type, ...] | None = None) -> bool:
     if not path.exists():
         return False
     try:
-        json.loads(path.read_text(encoding="utf-8"))
-        return True
+        parsed = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return False
+    return expected_type is None or isinstance(parsed, expected_type)
 
 
 def _quarantine_file(path: Path) -> Path | None:
     stamp = time.strftime("%Y%m%d_%H%M%S")
-    target = path.with_name(f"{path.name}.corrupt-{stamp}")
+    base = path.with_name(f"{path.name}.corrupt-{stamp}")
+    target = base
+    suffix = 1
+    while target.exists():
+        target = base.with_name(f"{base.name}-{suffix}")
+        suffix += 1
     try:
         path.replace(target)
         return target
@@ -159,7 +176,170 @@ def _quarantine_file(path: Path) -> Path | None:
         return None
 
 
+def _quarantine_or_raise(path: Path) -> None:
+    if not path.exists():
+        return
+    if _quarantine_file(path) is None:
+        raise OSError(f"cannot move corrupt file aside: {path}")
+
+
 _migrated_roots: set[str] = set()
+_MIGRATED_FILES = (
+    "settings.json",
+    "optimizer_backup.json",
+    "gaming_custom.json",
+    "gaming_favorites.json",
+    "gaming_history.json",
+)
+_FILE_SHAPES: dict[str, type] = {
+    "settings.json": dict,
+    "optimizer_backup.json": dict,
+    "gaming_custom.json": list,
+    "gaming_favorites.json": list,
+    "gaming_history.json": list,
+}
+_MIGRATED_DIRS = ("logs", "startup_backup")
+
+
+def _staged_paths(parent: Path, name: str) -> tuple[list[Path], list[Path]]:
+    """Return (temp paths, backup paths) left by interrupted staging writes."""
+    tmps: list[Path] = []
+    baks: list[Path] = []
+    prefix = f".{name}."
+    try:
+        children = list(parent.iterdir())
+    except OSError:
+        return tmps, baks
+    for child in children:
+        if not child.name.startswith(prefix):
+            continue
+        rest = child.name[len(prefix):]
+        if rest.endswith(".bak"):
+            baks.append(child)
+        elif rest.endswith(".tmp"):
+            tmps.append(child)
+    return tmps, baks
+
+
+def _newest(paths: list[Path]) -> Path | None:
+    if not paths:
+        return None
+
+    def mtime(path: Path) -> float:
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    return max(paths, key=mtime)
+
+
+def _remove_leftover(path: Path) -> bool:
+    try:
+        if path.is_symlink() or not path.is_dir():
+            path.unlink(missing_ok=True)
+        else:
+            shutil.rmtree(path)
+        return True
+    except FileNotFoundError:
+        return True
+    except OSError as e:
+        log.warning("cannot remove recovery leftover %s: %s", path, e)
+        return False
+
+
+def _cleanup_staging_artifacts(root: Path, name: str, tmps: list[Path], baks: list[Path]) -> None:
+    for bak in baks:
+        _remove_leftover(bak)
+    for tmp in tmps:
+        _remove_leftover(tmp.with_name(f"{tmp.name}.ready"))
+        _remove_leftover(tmp)
+    prefix = f".{name}."
+    try:
+        children = list(root.iterdir())
+    except OSError as e:
+        log.warning("cannot list recovery leftovers in %s: %s", root, e)
+        return
+    for child in children:
+        if child.name.startswith(prefix) and child.name.endswith(".tmp.ready"):
+            _remove_leftover(child)
+
+
+def _file_candidate_rank(path: Path) -> tuple[int, int]:
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        mtime = -1
+    # On an mtime tie prefer the staged temp (the newer transaction candidate).
+    return mtime, int(path.name.endswith(".tmp"))
+
+
+def _recover_staged_file(root: Path, name: str) -> bool:
+    target = root / name
+    expected = _FILE_SHAPES.get(name)
+    tmps, baks = _staged_paths(root, name)
+    if _valid_json_file(target, expected):
+        _cleanup_staging_artifacts(root, name, tmps, baks)
+        return True
+    candidates = [p for p in (*tmps, *baks) if _valid_json_file(p, expected)]
+    if candidates:
+        chosen = max(candidates, key=_file_candidate_rank)
+        if target.exists():
+            try:
+                _quarantine_or_raise(target)
+            except OSError as e:
+                log.warning("cannot preserve corrupt %s before recovery: %s", target, e)
+                return False
+        try:
+            os.replace(chosen, target)
+        except OSError as e:
+            log.warning("cannot restore %s from %s: %s", target, chosen, e)
+            return False
+        if not _valid_json_file(target, expected):
+            log.error("recovered settings file failed validation: %s", target)
+            return False
+    _cleanup_staging_artifacts(root, name, tmps, baks)
+    return True
+
+
+def _recover_staged_dir(root: Path, name: str) -> bool:
+    target = root / name
+    tmps, baks = _staged_paths(root, name)
+    if not target.exists():
+        backups = [p for p in baks if p.is_dir() and not p.is_symlink()]
+        ready = [
+            tmp
+            for tmp in tmps
+            if tmp.is_dir()
+            and not tmp.is_symlink()
+            and tmp.with_name(f"{tmp.name}.ready").exists()
+        ]
+        chosen = _newest(backups) or _newest(ready)
+        if chosen is not None:
+            try:
+                os.replace(chosen, target)
+            except OSError as e:
+                log.warning("cannot restore directory %s from %s: %s", target, chosen, e)
+                return False
+            if not target.exists():
+                log.error("recovered directory is missing after replace: %s", target)
+                return False
+    _cleanup_staging_artifacts(root, name, tmps, baks)
+    return True
+
+
+def _recover_staged_migration(root: Path) -> bool:
+    """Finish or roll back atomic swaps interrupted during legacy migration."""
+    if not root.exists():
+        return True
+    ok = True
+    for name in _MIGRATED_FILES:
+        if not _recover_staged_file(root, name):
+            ok = False
+    for name in _MIGRATED_DIRS:
+        if not _recover_staged_dir(root, name):
+            ok = False
+    return ok
 
 
 def _migrate_legacy(root: Path) -> Path:
@@ -171,16 +351,18 @@ def _migrate_legacy(root: Path) -> Path:
     key = str(root)
     if key in _migrated_roots:
         return root
+    if not _recover_staged_migration(root):
+        log.warning("staged data recovery incomplete for %s; migration deferred", root)
+        return root
     legacy_base = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / APP_NAME
     if not legacy_base.exists():
         return root
     try:
         settings_dst = root / "settings.json"
-        if not _valid_json_file(settings_dst):
-            if settings_dst.exists():
-                _quarantine_file(settings_dst)
+        if not _valid_json_file(settings_dst, dict):
+            _quarantine_or_raise(settings_dst)
             legacy_settings = legacy_base / "settings.json"
-            if _valid_json_file(legacy_settings):
+            if _valid_json_file(legacy_settings, dict):
                 _atomic_copy_file(legacy_settings, settings_dst)
 
         legacy_logs = legacy_base / "logs"
@@ -195,11 +377,11 @@ def _migrate_legacy(root: Path) -> Path:
         ):
             src = legacy_base / name
             dst = root / name
-            if _valid_json_file(dst):
+            expected = _FILE_SHAPES.get(name)
+            if _valid_json_file(dst, expected):
                 continue
-            if dst.exists():
-                _quarantine_file(dst)
-            if _valid_json_file(src):
+            _quarantine_or_raise(dst)
+            if _valid_json_file(src, expected):
                 _atomic_copy_file(src, dst)
 
         legacy_startup = legacy_base / "startup_backup"

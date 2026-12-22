@@ -375,6 +375,44 @@ def test_default_opener_rejects_cross_host_redirects() -> None:
         raise AssertionError("cross-host redirect was accepted")
 
 
+def test_default_opener_allows_github_release_asset_redirect() -> None:
+    import urllib.request
+
+    from app.update.download import _SafeRedirectHandler
+
+    handler = _SafeRedirectHandler()
+    request = urllib.request.Request(
+        "https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/download/v2.4.5/Setup.exe"
+    )
+    followed = handler.redirect_request(
+        request,
+        None,
+        302,
+        "Found",
+        {},
+        "https://release-assets.githubusercontent.com/github-production-release-asset/1/2?x=1",
+    )
+    assert followed.full_url.startswith("https://release-assets.githubusercontent.com/")
+
+
+def test_default_opener_rejects_lookalike_asset_host() -> None:
+    import urllib.request
+
+    from app.update.download import UpdateDownloadError, _SafeRedirectHandler
+
+    handler = _SafeRedirectHandler()
+    request = urllib.request.Request("https://github.com/a/b/releases/download/v1/Setup.exe")
+    with pytest.raises(UpdateDownloadError, match="untrusted"):
+        handler.redirect_request(
+            request,
+            None,
+            302,
+            "Found",
+            {},
+            "https://release-assets.githubusercontent.com.evil.test/Setup.exe",
+        )
+
+
 def test_json_reader_rejects_oversized_payload(monkeypatch) -> None:
     from app.update import service as update_service
 

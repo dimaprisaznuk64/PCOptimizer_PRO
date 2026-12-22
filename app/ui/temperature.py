@@ -24,6 +24,7 @@ from app.temperature.service import (
     STATUS_WARN,
     TemperatureReport,
     TemperatureService,
+    _HistoryLike,
     localized_temperature_notes,
     target_temperatures,
 )
@@ -129,11 +130,11 @@ class TemperaturePage(QWidget):
         parent: QWidget | None = None,
         *,
         service: TemperatureService | None = None,
-        history: object | None = None,
+        history: _HistoryLike | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("page")
-        self._service = service or TemperatureService(history=history)  # type: ignore[arg-type]
+        self._service = service or TemperatureService(history=history)
         self._report: TemperatureReport | None = None
         self._history_report: TemperatureReport | None = None
         self._snapshot: Snapshot | None = None

@@ -446,15 +446,39 @@ class OptimizerService:
             # Never overwrite the original snapshot captured on the very first
             # apply(). Only track which profile was applied most recently while
             # changes are in effect so the UI can reflect the active state.
-            if profile and existing.get("last_profile") != profile:
-                updated = dict(existing)
+            updated = dict(existing)
+            metadata_changed = bool(profile and existing.get("last_profile") != profile)
+            if metadata_changed:
                 updated["last_profile"] = profile
+            # An automatic apply may have skipped HAGS before it was ever
+            # touched. When a later manual apply now changes HAGS, capture its
+            # still-original value so revert() can restore it.
+            hags_capture = bool(
+                spec and "hags" in spec and not skip_hags and not existing.get("hags_read_ok", True)
+            )
+            if hags_capture:
+                current_hags, hags_err = self._reg_get_dword(
+                    "HKLM", HAGS_KEY, HAGS_VALUE
+                )
+                if hags_err is not None:
+                    raise OptimizerError(
+                        f"{hags_err} — aborting before any change so revert stays possible"
+                    )
+                updated.update(
+                    hags=None if current_hags is None else current_hags == 2,
+                    hags_raw=current_hags,
+                    hags_read_ok=True,
+                )
+            if metadata_changed or hags_capture:
                 try:
                     self._write_backup(updated)
-                except OSError:
+                except OSError as exc:
+                    if hags_capture:
+                        raise OptimizerError(
+                            f"cannot update backup before changing HAGS: {exc}"
+                        ) from exc
                     # The original snapshot is still intact; a missing
                     # "last_profile" hint is cosmetic, not an undo failure.
-                    pass
             return
         state = self.state()
         _gm, gm_err = self._reg_get_dword("HKCU", GAMEMODE_KEY, GAMEMODE_VALUE)

@@ -406,6 +406,8 @@ def test_recycle_scan_clamps_negative_size(monkeypatch) -> None:
     script = seen["args"][-1]
     assert isinstance(script, str)
     assert "Get-Item -LiteralPath $p" in script
+    assert "PSIsContainer" in script
+    assert "$it.Size" in script
     assert "Measure-Object" not in script
 
 

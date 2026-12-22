@@ -6,6 +6,7 @@ import sys
 import threading
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any
 
 from .temperature_names import (
     KIND_BOARD,
@@ -75,7 +76,7 @@ class LhmReader:
         self._dll_dir = Path(dll_dir) if dll_dir is not None else lhm_dll_dir()
         self._add_reference = add_reference
         self._computer_factory = computer_factory
-        self._computer: object | None = None
+        self._computer: Any = None
         self._loaded = False
         self._lock = threading.RLock()
         self.last_error: str = ""
@@ -99,17 +100,17 @@ class LhmReader:
                 clr.AddReference(str(self._dll_dir / f"{name}.dll"))
         self._loaded = True
 
-    def _new_computer(self) -> object:
+    def _new_computer(self) -> Any:
         if self._computer_factory is not None:
-            computer = self._computer_factory()
+            computer: Any = self._computer_factory()
         else:
             from LibreHardwareMonitor.Hardware import Computer
 
             computer = Computer()
-        computer.IsCpuEnabled = True  # type: ignore[attr-defined]
-        computer.IsGpuEnabled = True  # type: ignore[attr-defined]
-        computer.IsMotherboardEnabled = True  # type: ignore[attr-defined]
-        computer.Open()  # type: ignore[attr-defined]
+        computer.IsCpuEnabled = True
+        computer.IsGpuEnabled = True
+        computer.IsMotherboardEnabled = True
+        computer.Open()
         return computer
 
     @staticmethod
@@ -154,6 +155,6 @@ class LhmReader:
             computer, self._computer = self._computer, None
             if computer is not None:
                 try:
-                    computer.Close()  # type: ignore[attr-defined]
+                    computer.Close()
                 except Exception:
                     log.debug("LHM close failed", exc_info=True)

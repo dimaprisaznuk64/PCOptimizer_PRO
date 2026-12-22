@@ -294,6 +294,37 @@ def test_manual_apply_still_elevates_hags(fake, tmp_path) -> None:
     assert fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] == 2
 
 
+def test_manual_hags_after_auto_skip_is_revertible(fake, tmp_path) -> None:
+    fake.admin = False
+    fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] = 1
+    service = fake.make_service(tmp_path)
+    auto = service.apply_profile(
+        "GAMING", with_restore_point=False, avoid_elevation=True
+    )
+    assert auto.errors == ()
+    assert fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] == 1
+
+    manual = service.apply_profile("GAMING", with_restore_point=False)
+    assert manual.errors == ()
+    assert fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] == 2
+
+    reverted = service.revert()
+    assert reverted.errors == ()
+    assert fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] == 1
+
+
+def test_manual_hags_after_auto_skip_removes_originally_absent_key(
+    fake, tmp_path
+) -> None:
+    fake.admin = False
+    service = fake.make_service(tmp_path)
+    service.apply_profile("GAMING", with_restore_point=False, avoid_elevation=True)
+    service.apply_profile("GAMING", with_restore_point=False)
+    assert fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] == 2
+    service.revert()
+    assert ("HKLM", HAGS_KEY, HAGS_VALUE) not in fake.reg
+
+
 def test_hags_uac_cancel_reports_error(fake, tmp_path) -> None:
     fake.admin = False
 

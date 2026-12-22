@@ -48,7 +48,7 @@ class NvmlBackend(Backend):
             return None
         return self._opt(lambda: fn(*args))
 
-    def _read(self, index: int, handle) -> GpuStat:
+    def _read(self, index: int, handle) -> GpuStat | None:
         nvml = self._nvml
         prev = self._last.get(index)
 
@@ -116,7 +116,7 @@ class NvmlBackend(Backend):
 
         # If NVML continuously fails for 3+ polls, stop producing stale cached data
         if self._nvml_fail_count.get(index, 0) >= 3 and prev is not None:
-            return None  # type: ignore[return-value]
+            return None
 
         is_stale = not dynamic_ok and prev is not None
 

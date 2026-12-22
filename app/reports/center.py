@@ -9,6 +9,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from app.benchmarks.history import HistoryEntry
+    from app.diagnostics.service import DiagnosticsReport
+    from app.health.service import HealthReport
 
 from app.history.service import PerformanceHistory
 
@@ -105,11 +111,11 @@ def _iso(ts: float) -> str:
 
 
 def _number(value: object) -> str:
-    if value is None:
+    if not isinstance(value, (int, float, str)):
         return ""
     try:
-        return f"{float(value):.1f}"  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+        return f"{float(value):.1f}"
+    except ValueError:
         return ""
 
 
@@ -129,6 +135,15 @@ def _query_history(history: PerformanceHistory | None, now: Callable[[], float])
     return source.query(minutes=PERFORMANCE_HISTORY_MINUTES)
 
 
+def _sample_to_dict(sample: object) -> object:
+    to_dict = getattr(sample, "to_dict", None)
+    if callable(to_dict):
+        return to_dict()
+    if isinstance(sample, Mapping):
+        return dict(sample)
+    return {}
+
+
 def _write_performance_history(
     samples: Sequence[object], path: Path, fmt: str, generated: str
 ) -> Path:
@@ -137,10 +152,7 @@ def _write_performance_history(
             {
                 "exported": generated,
                 "count": len(samples),
-                "samples": [
-                    sample.to_dict() if hasattr(sample, "to_dict") else dict(sample)  # type: ignore[call-overload]
-                    for sample in samples
-                ],
+                "samples": [_sample_to_dict(sample) for sample in samples],
             },
             ensure_ascii=False,
             indent=2,
@@ -260,14 +272,14 @@ def default_exporters(
             from app.health import HealthService
 
             data = HealthService().scan()
-        report = data
+        report = cast("HealthReport", data)
         if fmt == PDF:
             from .pdf import export_health_pdf
 
-            return export_health_pdf(report, path)  # type: ignore[arg-type]
+            return export_health_pdf(report, path)
         return write_report(
             path,
-            health_to_json(report) if fmt == JSON else health_to_csv(report),  # type: ignore[arg-type]
+            health_to_json(report) if fmt == JSON else health_to_csv(report),
             fmt,
         )
 
@@ -277,14 +289,14 @@ def default_exporters(
             from app.benchmarks import BenchmarkHistory
 
             data = BenchmarkHistory().entries()
-        entries = data
+        entries = cast("Iterable[HistoryEntry]", data)
         if fmt == PDF:
             from .pdf import export_history_pdf
 
-            return export_history_pdf(entries, path)  # type: ignore[arg-type]
+            return export_history_pdf(entries, path)
         return write_report(
             path,
-            history_to_json(entries) if fmt == JSON else history_to_csv(entries),  # type: ignore[arg-type]
+            history_to_json(entries) if fmt == JSON else history_to_csv(entries),
             fmt,
         )
 
@@ -294,14 +306,14 @@ def default_exporters(
             from app.diagnostics import DiagnosticsService
 
             data = DiagnosticsService().report()
-        report = data
+        report = cast("DiagnosticsReport", data)
         if fmt == PDF:
             from .pdf import export_diagnostics_pdf
 
-            return export_diagnostics_pdf(report, path)  # type: ignore[arg-type]
+            return export_diagnostics_pdf(report, path)
         return write_report(
             path,
-            diagnostic_to_json(report) if fmt == JSON else diagnostic_to_csv(report),  # type: ignore[arg-type]
+            diagnostic_to_json(report) if fmt == JSON else diagnostic_to_csv(report),
             fmt,
         )
 

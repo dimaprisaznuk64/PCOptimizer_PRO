@@ -82,6 +82,7 @@ class FakeRunner:
         self.uac_cancel = False
         self.enable_disabled = False
         self.enabled = False
+        self.freq_error: str | None = None
         self._seq = 100
 
     def run(self, args, timeout):
@@ -105,6 +106,11 @@ class FakeRunner:
             if self.add_point:
                 self._seq += 1
                 self.points.append((self._seq, "PCOptimizer_PRO test"))
+                if self.freq_error:
+                    marker = f"PCO_FREQ_ERR\t{self.freq_error}"
+                    if "PCO_RESTORE" in script:
+                        return 1, f"PCO_RESTORE\t{self._seq}\tPCOptimizer_PRO test\n{marker}"
+                    return 1, f"{marker}\nOK"
                 if "PCO_RESTORE" in script:
                     return 0, f"PCO_RESTORE\t{self._seq}\tPCOptimizer_PRO test"
                 return 0, "OK"
@@ -140,6 +146,16 @@ def test_create_script_contains_required_tokens() -> None:
 def test_create_script_force_off_omits_frequency_toggle() -> None:
     script = RestorePointService._build_create_script("label", False)
     assert "$false" in script
+
+
+def test_create_script_does_not_swallow_frequency_restore_failure() -> None:
+    script = RestorePointService._build_create_script("label", True)
+    assert "-ErrorAction SilentlyContinue" not in script
+    assert "frequency restore failed" in script
+    assert "PCO_FREQ_ERR" in script
+    assert "$readOk" in script
+    assert "Set-ItemProperty" in script and "-ErrorAction Stop" in script
+    assert "Remove-ItemProperty" in script
 
 
 # ---------- list ----------
@@ -248,6 +264,29 @@ def test_create_non_admin_uses_runas_wrapper() -> None:
     result = runner.make_service().create("PCOptimizer_PRO test")
     assert result.ok and result.status == STATUS_CREATED
     assert any("Start-Process" in " ".join(c) and "RunAs" in " ".join(c) for c in runner.calls)
+
+
+def test_create_reports_frequency_restore_failure_admin() -> None:
+    runner = FakeRunner(admin=True)
+    runner.freq_error = "Access is denied"
+    result = runner.make_service().create("PCOptimizer_PRO test")
+    assert not result.ok
+    assert result.status == STATUS_ERROR
+    assert result.sequence == 101
+    assert "Access is denied" in result.message
+    assert "101" in result.message
+    assert "SystemRestorePointCreationFrequency" in result.message
+
+
+def test_create_reports_frequency_restore_failure_non_admin() -> None:
+    runner = FakeRunner(admin=False)
+    runner.freq_error = "Access is denied"
+    result = runner.make_service().create("PCOptimizer_PRO test")
+    assert not result.ok
+    assert result.status == STATUS_ERROR
+    assert result.sequence == 101
+    assert "Access is denied" in result.message
+    assert "SystemRestorePointCreationFrequency" in result.message
 
 
 def test_create_skipped_when_no_new_point() -> None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from time import time
+from typing import Any
 
 from .base import Backend, SensorUnavailable
 from .hwinfo import HwinfoReader
@@ -51,7 +52,7 @@ class SensorManager:
         return tuple(b.name for b in self._backends)
 
     def snapshot(self) -> Snapshot:
-        data: dict[str, object] = {}
+        data: dict[str, Any] = {}
         errors = dict(self._unavailable)
         for backend in self._backends:
             try:
@@ -65,7 +66,7 @@ class SensorManager:
                 if value is None or key in data:
                     continue
                 data[key] = value
-        return Snapshot(ts=time(), errors=errors, **data)  # type: ignore[arg-type]
+        return Snapshot(ts=time(), errors=errors, **data)
 
     def close(self) -> None:
         for backend in self._backends:

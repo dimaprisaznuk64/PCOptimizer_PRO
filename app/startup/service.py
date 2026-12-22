@@ -499,7 +499,7 @@ class StartupService:
 
         action = entry.get("action")
         if action == "registry":
-            data: object = str(entry.get("data")) if entry.get("data") is not None else ""
+            data: str | bytes = str(entry.get("data")) if entry.get("data") is not None else ""
             if entry.get("data_hex") is not None:
                 data = bytes.fromhex(str(entry["data_hex"]))
             try:
@@ -807,9 +807,9 @@ class StartupService:
         with winreg.OpenKey(_hive(hive), key_path, 0, winreg.KEY_READ) as key:
             return winreg.QueryValueEx(key, name)
 
-    def _reg_set(self, hive: str, key_path: str, name: str, value_type: int, data: object) -> None:
+    def _reg_set(self, hive: str, key_path: str, name: str, value_type: int, data: str | bytes) -> None:
         with winreg.CreateKeyEx(_hive(hive), key_path, 0, winreg.KEY_SET_VALUE) as key:
-            winreg.SetValueEx(key, name, 0, value_type, data)  # type: ignore[call-overload]
+            winreg.SetValueEx(key, name, 0, value_type, data)
 
     def _reg_delete(self, hive: str, key_path: str, name: str) -> None:
         with winreg.OpenKey(_hive(hive), key_path, 0, winreg.KEY_SET_VALUE) as key:

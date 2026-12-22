@@ -39,6 +39,7 @@ FREQUENCY_VALUE = "SystemRestorePointCreationFrequency"
 
 UAC_CANCELLED_CODE = 1223
 _RESULT_TOKEN = "PCO_RESTORE"
+_FREQ_ERR_TOKEN = "PCO_FREQ_ERR"
 
 _DISABLED_MARKERS = (
     "system restore is disabled",
@@ -78,6 +79,19 @@ class RestoreError(Exception):
 
 def _b64(script: str) -> str:
     return base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+
+
+def _freq_error(text: str) -> str | None:
+    prefix = _FREQ_ERR_TOKEN + "\t"
+    for line in text.splitlines():
+        if line.startswith(prefix):
+            return line[len(prefix):].strip() or "unknown error"
+    return None
+
+
+def _without_freq_marker(text: str) -> str:
+    prefix = _FREQ_ERR_TOKEN + "\t"
+    return "\n".join(line for line in text.splitlines() if not line.startswith(prefix)).strip()
 
 
 class RestorePointService:
@@ -142,15 +156,36 @@ class RestorePointService:
                 )
             code, text = result
             parsed = self._parse_combined_result(text)
+            freq_error = _freq_error(text)
             if parsed is not None:
                 seq, message = parsed
                 if seq is not None:
+                    if freq_error:
+                        return finish(
+                            RestoreResult(
+                                False,
+                                STATUS_ERROR,
+                                f"restore point #{seq} created, but {FREQUENCY_VALUE} "
+                                f"could not be restored: {freq_error}",
+                                label=label,
+                                sequence=seq,
+                            )
+                        )
                     return finish(
                         RestoreResult(True, STATUS_CREATED, message or label, label=label, sequence=seq)
                     )
                 lowered = message.lower()
                 if any(marker in lowered for marker in _DISABLED_MARKERS):
                     return finish(RestoreResult(False, STATUS_DISABLED, message, label=label))
+                if freq_error:
+                    return finish(
+                        RestoreResult(
+                            False,
+                            STATUS_ERROR,
+                            f"{FREQUENCY_VALUE} could not be restored: {freq_error}",
+                            label=label,
+                        )
+                    )
                 if code == 0:
                     return finish(
                         RestoreResult(False, STATUS_SKIPPED, message or "no new restore point", label=label)
@@ -160,6 +195,15 @@ class RestorePointService:
                 )
             if any(marker in text.lower() for marker in _DISABLED_MARKERS):
                 return finish(RestoreResult(False, STATUS_DISABLED, text.strip(), label=label))
+            if freq_error:
+                return finish(
+                    RestoreResult(
+                        False,
+                        STATUS_ERROR,
+                        f"{FREQUENCY_VALUE} could not be restored: {freq_error}",
+                        label=label,
+                    )
+                )
             return finish(
                 RestoreResult(False, STATUS_ERROR, text.strip() or f"exit {code}", label=label)
             )
@@ -183,13 +227,36 @@ class RestorePointService:
         except RestoreError as exc:
             return finish(RestoreResult(False, STATUS_ERROR, str(exc), label=label))
         new = {p.sequence for p in after_points} - before
+        freq_error = _freq_error(text)
         if new:
             seq = max(new)
+            if freq_error:
+                return finish(
+                    RestoreResult(
+                        False,
+                        STATUS_ERROR,
+                        f"restore point #{seq} created, but {FREQUENCY_VALUE} "
+                        f"could not be restored: {freq_error}",
+                        label=label,
+                        sequence=seq,
+                    )
+                )
             detail = next((p.description for p in after_points if p.sequence == seq), label)
             return finish(
                 RestoreResult(True, STATUS_CREATED, detail, label=label, sequence=seq)
             )
 
+        if freq_error:
+            detail = _without_freq_marker(text)
+            prefix = f"{detail}; " if detail else ""
+            return finish(
+                RestoreResult(
+                    False,
+                    STATUS_ERROR,
+                    f"{prefix}{FREQUENCY_VALUE} could not be restored: {freq_error}",
+                    label=label,
+                )
+            )
         lowered = text.lower()
         if any(marker in lowered for marker in _DISABLED_MARKERS):
             return finish(RestoreResult(False, STATUS_DISABLED, text.strip(), label=label))
@@ -252,20 +319,45 @@ class RestorePointService:
         safe = label.replace("'", "''")
         force_lit = "$true" if force else "$false"
         return (
-            "$msg=''; $code=1\n"
+            "$msg=''; $code=1; $freqErr=''\n"
             f"$key=Join-Path 'HKLM:\\' '{RESTORE_KEY}'\n"
-            "$had=$false; $old=$null\n"
-            f"try {{ $old=(Get-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -ErrorAction Stop).{FREQUENCY_VALUE}; $had=$true }} catch {{}}\n"
-            "try {\n"
-            f"  if ({force_lit}) {{ New-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -PropertyType DWord -Value 0 -Force | Out-Null }}\n"
-            f"  Checkpoint-Computer -Description '{safe}' -RestorePointType MODIFY_SETTINGS\n"
-            "  $msg='OK'; $code=0\n"
-            "} catch {\n"
-            "  $msg=$_.Exception.Message; $code=1\n"
-            "} finally {\n"
-            f"  if ({force_lit}) {{ if ($had) {{ Set-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -Value $old -ErrorAction SilentlyContinue }} "
-            f"else {{ Remove-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -ErrorAction SilentlyContinue }} }}\n"
+            "$had=$false; $old=$null; $readOk=$true\n"
+            f"if ({force_lit}) {{\n"
+            "  try {\n"
+            "    $item=Get-ItemProperty -Path $key -ErrorAction Stop\n"
+            f"    $prop=$item.PSObject.Properties['{FREQUENCY_VALUE}']\n"
+            "    if ($null -ne $prop) { $old=$prop.Value; $had=$true }\n"
+            "  } catch { $readOk=$false; $freqErr=$_.Exception.Message }\n"
             "}\n"
+            f"if ({force_lit} -and -not $readOk) {{\n"
+            f"  $msg='cannot read {FREQUENCY_VALUE}: ' + $freqErr; $code=1\n"
+            "} else {\n"
+            "  try {\n"
+            f"    if ({force_lit}) {{ New-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -PropertyType DWord -Value 0 -Force -ErrorAction Stop | Out-Null }}\n"
+            f"    Checkpoint-Computer -Description '{safe}' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop\n"
+            "    $msg='OK'; $code=0\n"
+            "  } catch {\n"
+            "    $msg=$_.Exception.Message; $code=1\n"
+            "  } finally {\n"
+            f"    if ({force_lit}) {{\n"
+            "      try {\n"
+            "        if ($had) {\n"
+            f"          Set-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -Value $old -ErrorAction Stop\n"
+            "        } else {\n"
+            "          $now=Get-ItemProperty -Path $key -ErrorAction Stop\n"
+            f"          if ($null -ne $now.PSObject.Properties['{FREQUENCY_VALUE}']) {{\n"
+            f"            Remove-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -ErrorAction Stop\n"
+            "          }\n"
+            "        }\n"
+            "      } catch {\n"
+            "        $freqErr=$_.Exception.Message\n"
+            "        if ($code -eq 0) { $code=1 }\n"
+            "        if ($msg -eq '') { $msg='frequency restore failed: ' + $freqErr } else { $msg=$msg + '; frequency restore failed: ' + $freqErr }\n"
+            "      }\n"
+            "    }\n"
+            "  }\n"
+            "}\n"
+            f"if ($freqErr -ne '') {{ Write-Output ('{_FREQ_ERR_TOKEN}`t' + $freqErr) }}\n"
         )
 
     @classmethod

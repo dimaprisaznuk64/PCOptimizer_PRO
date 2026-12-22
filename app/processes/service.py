@@ -47,9 +47,12 @@ def _app_dir() -> str | None:
 def _normalize_cpu(value: object) -> float:
     """psutil reports per-process CPU as a share of ONE core (can reach 100 * cores); show it like Task Manager."""
     cores = psutil.cpu_count(logical=True) or 1
-    try:
-        raw = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    if isinstance(value, (int, float, str)):
+        try:
+            raw = float(value)
+        except ValueError:
+            raw = 0.0
+    else:
         raw = 0.0
     return max(0.0, min(100.0, raw / cores))
 
