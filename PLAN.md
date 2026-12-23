@@ -1,25 +1,23 @@
 # Development Plan
 
 ## Status
-- Latest release: **v2.4.5** (tag `v2.4.5`, 2026-12-22; commit `9e7506f`). GitHub Release published by CI run `51006298029` (success) with installer + portable zip.
-- Code health (local, 2026-12-23, Windows/Python 3.13): `pytest` **1144 passed / 2 skipped** (212.06s); `ruff check .` clean; `mypy app` clean (134 files); `compileall`/`git diff --check` clean.
-- Branch `stability/2.5.0` (unpushed, ahead of `origin/main` by `0c394b7`): PCO-AUD reliability fixes (restore/update/journal/settings), UI split into `cards.py`/`charts.py`/`dashboard_widgets.py`, Optimizer HAGS backup re-read, Cleaner recycle-bin size fallback, and full Settings migration recovery hardening (`.bak` fallback, shape validation, fail-closed quarantine, orphan marker cleanup).
-- Working tree (uncommitted, post-`0c394b7`): `RestorePointService` hardening — label normalization/cap (`_normalize_label`), narrow UAC-cancel handler (`Win32Exception.NativeErrorCode`/`$ex.HResult` = 1223), combined create script explicitly tracks `$created` and reports a new point only after `Checkpoint-Computer` succeeds, `_list_script` fail-closed (`ErrorActionPreference='Stop'`); `tests/test_restore.py` updated (31 pass).
-- `app/ui/theme.py` uses explicit palette tokens + `_sync_palette()` (no `globals().update`), Ruff `F821` enabled globally.
-- Release/build: PyInstaller onedir + Inno Setup installer; CI runs ruff + mypy + pytest and builds on `v*` tags. See [GitHub Releases](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.5) and `CHANGELOG.md` for shipped artifacts/history.
+- Latest release: **v2.5.0** (tag `v2.5.0`, 2026-12-23, commit `e4296b3`, `main` pushed). GitHub Release published by CI Release run `51303672735` (success; CI run `51303672148` also success) with installer + portable zip.
+- Shipped in v2.5.0: `stability/2.5.0` merged to `main` (`0c394b7`, `7d48bf1`) — restore/update/journal/settings reliability hardening, UI split into `cards.py`/`charts.py`/`dashboard_widgets.py`, Optimizer HAGS backup re-read, Cleaner recycle-bin fallback, restore script label/UAC/`$created` hardening, full Settings migration recovery, and tests/mypy cleanup (0 `# type: ignore`).
+- Code health (local, 2026-12-23, post-bump): `pytest` **1144 passed / 2 skipped** (218.92s); `ruff check .` clean; `mypy app` clean (134 files); `compileall`/`git diff --check` clean.
+- Release/build: PyInstaller onedir + Inno Setup installer; GitHub Release assets downloaded and SHA-256 matched against API digests; CI installer silently upgraded `app_run` to **2.5.0.0** (`installer_exit=0`); desktop shortcut → `app_run`; frozen exe + installed exe smoke alive/title `PCOptimizer PRO`; portable zip smoke alive (isolated `PCOPTIMIZER_DATA`). Stale 2.4.5 local artifacts removed.
 
-Release v2.4.5 assets (CI, verified via GitHub API + downloaded hash match):
-- `PCOptimizer_PRO_Setup_2.4.5.exe` — 43,491,291 B, sha256 `e6766b18c4ab9d3e1ce1056b86bf9f3a07f35d717078c6a7bd695590a067df00`
-- `PCOptimizer_PRO_2.4.5_portable.zip` — 62,423,730 B, sha256 `908e1e51e622b4bb9f4ba3f2f7f31379df432fff8d76eadf66505385b525f024`
+Release v2.5.0 CI assets (verified against GitHub `digest`):
+- `PCOptimizer_PRO_Setup_2.5.0.exe` — 43,514,272 B, sha256 `83624b899192357d9684e58afc62f0826eb4e65584529df0e6392e98cc60f68f`
+- `PCOptimizer_PRO_2.5.0_portable.zip` — 62,435,593 B, sha256 `a45e82d80e6385949697895a7d7dc45e35ec16b9f3bc0d9fcdf1183d2601ffc2`
 
-Local artifacts (built from `9e7506f` HEAD):
-- exe `dist/PCOptimizer_PRO/PCOptimizer_PRO.exe` — 5,857,628 B, sha256 `d98e7662aad670ff726422fc060eaeb7ba3c0becd16099d6d3fb3eade9598215`
-- portable `dist/PCOptimizer_PRO_2.4.5_portable.zip` — 54,406,839 B, sha256 `1d5cbc82b3ab75ac23ccbefee452ec3bbed763a49c103fc84361fa787000aab2`
-- installer `dist/installer/PCOptimizer_PRO_Setup_2.4.5.exe` — 39,993,086 B, sha256 `cea068e2e314dbf38065db8cdad8d114f7e975012731dc0c6f04171d2f9f12c6`
-- source `dist/PCOptimizer_PRO_src_v2.4.5.zip` — 9,347,833 B, sha256 `c6b5c447672513c6487f68e030c9c48c3448f969562b38030e67feab2f3a882e`
-- CI installer downloaded, hash-verified, silently upgraded `app_run` 2.4.4.0 → 2.4.5.0 (`installer_exit=0`); installed exe smoke: alive, log `starting PCOptimizer PRO 2.4.5`; desktop/start-menu shortcuts → `app_run`; portable zip smoke OK. Stale 2.4.4 artifacts removed from `dist/`.
+Local artifacts (built from `e4296b3` / HEAD):
+- exe `dist/PCOptimizer_PRO/PCOptimizer_PRO.exe` (2.5.0.0) — 5,869,005 B, sha256 `2db173cc7adb18ba31834186fa6890c19eecd953ac610572c70dfedd3a36f988`
+- portable `dist/PCOptimizer_PRO_2.5.0_portable.zip` — 54,419,237 B, sha256 `3375ad1c76e453cc9bc07da04c193b764c3613732315b0266290e84546191fe1`
+- installer `dist/installer/PCOptimizer_PRO_Setup_2.5.0.exe` — 40,009,093 B, sha256 `e96485be4800ee317e1a820f5ab7a22043b01650595423e2b75e1e8a6b78c021`
+- source `dist/PCOptimizer_PRO_src_v2.5.0.zip` — 9,003,680 B (330 entries), sha256 `41b79633b4c85f97a6b136a967c5ca85813a45d566a37873a44f55b34e6fa15d`
 
-## Next (v2.5.0 backlog, updated 2026-12-22)
+## Next (post-v2.5.0 backlog, updated 2026-12-23)
+- [ ] Next feature/audit to be chosen by the user; no open release blockers.
 
 ### Done (this audit session, 2026-12-19)
 - [x] Local verification on Windows/Python 3.13.17: `compileall` OK, `ruff` clean, `mypy` Success (129 files), `pytest` **1115 passed / 2 skipped** (exit 0, 189.01 s; +1 NVML regression test).
