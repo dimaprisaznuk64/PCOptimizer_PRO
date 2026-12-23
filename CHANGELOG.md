@@ -5,6 +5,29 @@
 
 ## [Unreleased]
 
+## [2.5.0] — 2026-12-23
+
+### Додано
+- UI-рефакторинг: `components.py` розділено на `cards.py`, `charts.py` і
+  `dashboard_widgets.py`; `components.py` залишився сумісним фасадом.
+- Тести стабільності: відновлення налаштувань після часткових/пошкоджених
+  міграцій, цілісність журналу змін, fail-closed перевірки restore point.
+
+### Виправлено
+- Restore Point: fail-closed, якщо не вдалося відновити
+  `SystemRestorePointCreationFrequency`; вузький UAC-cancel handler (1223);
+  явний `$created` у combined-скрипті; нормалізація/обмеження підпису точки;
+  `_list_script` працює з `ErrorActionPreference='Stop'`.
+- Журнал системних змін: roll-forward tail anchor після збою між append і
+  записом anchor, справжнє виявлення обрізання хвоста, потокобезпечні операції.
+- Налаштування: атомарна міграція з marker, відновлення після збою
+  `os.replace`, `.bak` fallback, валідація форми та fail-closed карантин.
+- Optimizer: повторне читання HAGS у backup перед ручним apply; Cleaner:
+  fallback розміру кошика для порожніх/від’ємних значень.
+- Update: дозволено редиректи асетів на `release-assets.githubusercontent.com`;
+  checksumless-асет більше не приховує пізніший верифікований інсталятор.
+- Прибрано всі `# type: ignore`; `mypy` чистий на 134 файлах.
+
 ## [2.4.5] — 2026-12-22
 
 ### Виправлено
