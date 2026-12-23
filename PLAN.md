@@ -2,8 +2,9 @@
 
 ## Status
 - Latest release: **v2.4.5** (tag `v2.4.5`, 2026-12-22; commit `9e7506f`). GitHub Release published by CI run `51006298029` (success) with installer + portable zip.
-- Code health (local, 2026-12-22, Windows/Python 3.13): `pytest` **1138 passed / 2 skipped** (321.20s); `ruff check .` clean; `mypy app` clean (134 files).
-- Working tree (unreleased, pending commit): PCO-AUD reliability fixes (restore/update/journal/settings), UI split into `cards.py`/`charts.py`/`dashboard_widgets.py`, Optimizer HAGS backup re-read, Cleaner recycle-bin size fallback, and full Settings migration recovery hardening (`.bak` fallback, shape validation, fail-closed quarantine, orphan marker cleanup).
+- Code health (local, 2026-12-23, Windows/Python 3.13): `pytest` **1144 passed / 2 skipped** (212.06s); `ruff check .` clean; `mypy app` clean (134 files); `compileall`/`git diff --check` clean.
+- Branch `stability/2.5.0` (unpushed, ahead of `origin/main` by `0c394b7`): PCO-AUD reliability fixes (restore/update/journal/settings), UI split into `cards.py`/`charts.py`/`dashboard_widgets.py`, Optimizer HAGS backup re-read, Cleaner recycle-bin size fallback, and full Settings migration recovery hardening (`.bak` fallback, shape validation, fail-closed quarantine, orphan marker cleanup).
+- Working tree (uncommitted, post-`0c394b7`): `RestorePointService` hardening — label normalization/cap (`_normalize_label`), narrow UAC-cancel handler (`Win32Exception.NativeErrorCode`/`$ex.HResult` = 1223), combined create script explicitly tracks `$created` and reports a new point only after `Checkpoint-Computer` succeeds, `_list_script` fail-closed (`ErrorActionPreference='Stop'`); `tests/test_restore.py` updated (31 pass).
 - `app/ui/theme.py` uses explicit palette tokens + `_sync_palette()` (no `globals().update`), Ruff `F821` enabled globally.
 - Release/build: PyInstaller onedir + Inno Setup installer; CI runs ruff + mypy + pytest and builds on `v*` tags. See [GitHub Releases](https://github.com/dimaprisaznuk64/PCOptimizer_PRO/releases/tag/v2.4.5) and `CHANGELOG.md` for shipped artifacts/history.
 

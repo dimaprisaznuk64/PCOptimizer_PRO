@@ -40,6 +40,14 @@ FREQUENCY_VALUE = "SystemRestorePointCreationFrequency"
 UAC_CANCELLED_CODE = 1223
 _RESULT_TOKEN = "PCO_RESTORE"
 _FREQ_ERR_TOKEN = "PCO_FREQ_ERR"
+_LABEL_MAX = 200
+_UAC_HANDLER = (
+    "$ex=$_.Exception; while ($ex.InnerException) { $ex=$ex.InnerException }; "
+    "$ec=1; "
+    "if (($ex -is [System.ComponentModel.Win32Exception] -and $ex.NativeErrorCode -eq 1223) "
+    "-or $ex.HResult -eq -2147023673) { $ec=1223 }; "
+    "Write-Error $_.Exception.Message; exit $ec"
+)
 
 _DISABLED_MARKERS = (
     "system restore is disabled",
@@ -94,6 +102,13 @@ def _without_freq_marker(text: str) -> str:
     return "\n".join(line for line in text.splitlines() if not line.startswith(prefix)).strip()
 
 
+def _normalize_label(label: str) -> str:
+    # Label is embedded in the PowerShell script and later parsed from a
+    # tab/newline-delimited protocol; collapse whitespace and cap the length.
+    text = " ".join((label or "").split())[:_LABEL_MAX].strip()
+    return text or "PCOptimizer PRO"
+
+
 class RestorePointService:
     def __init__(
         self,
@@ -130,7 +145,7 @@ class RestorePointService:
         return points
 
     def create(self, label: str, *, force: bool = True) -> RestoreResult:
-        label = (label or "").strip() or "PCOptimizer PRO"
+        label = _normalize_label(label)
 
         def finish(result: RestoreResult) -> RestoreResult:
             self._journal.try_record(
@@ -171,8 +186,20 @@ class RestorePointService:
                                 sequence=seq,
                             )
                         )
+                    if code == 0:
+                        return finish(
+                            RestoreResult(
+                                True, STATUS_CREATED, message or label, label=label, sequence=seq
+                            )
+                        )
                     return finish(
-                        RestoreResult(True, STATUS_CREATED, message or label, label=label, sequence=seq)
+                        RestoreResult(
+                            False,
+                            STATUS_ERROR,
+                            message or f"exit {code}",
+                            label=label,
+                            sequence=seq,
+                        )
                     )
                 lowered = message.lower()
                 if any(marker in lowered for marker in _DISABLED_MARKERS):
@@ -241,10 +268,11 @@ class RestorePointService:
                         sequence=seq,
                     )
                 )
-            detail = next((p.description for p in after_points if p.sequence == seq), label)
-            return finish(
-                RestoreResult(True, STATUS_CREATED, detail, label=label, sequence=seq)
-            )
+            if code == 0:
+                detail = next((p.description for p in after_points if p.sequence == seq), label)
+                return finish(
+                    RestoreResult(True, STATUS_CREATED, detail, label=label, sequence=seq)
+                )
 
         if freq_error:
             detail = _without_freq_marker(text)
@@ -310,18 +338,19 @@ class RestorePointService:
     @staticmethod
     def _list_script() -> str:
         return (
+            "$ErrorActionPreference='Stop'; "
             "Get-ComputerRestorePoint | "
             'ForEach-Object { "$($_.SequenceNumber)`t$($_.Description)" }'
         )
 
     @staticmethod
     def _create_body(label: str, force: bool) -> str:
-        safe = label.replace("'", "''")
+        safe = _normalize_label(label).replace("'", "''")
         force_lit = "$true" if force else "$false"
         return (
             "$msg=''; $code=1; $freqErr=''\n"
             f"$key=Join-Path 'HKLM:\\' '{RESTORE_KEY}'\n"
-            "$had=$false; $old=$null; $readOk=$true\n"
+            "$had=$false; $old=$null; $readOk=$true; $created=$false\n"
             f"if ({force_lit}) {{\n"
             "  try {\n"
             "    $item=Get-ItemProperty -Path $key -ErrorAction Stop\n"
@@ -335,7 +364,7 @@ class RestorePointService:
             "  try {\n"
             f"    if ({force_lit}) {{ New-ItemProperty -Path $key -Name {FREQUENCY_VALUE} -PropertyType DWord -Value 0 -Force -ErrorAction Stop | Out-Null }}\n"
             f"    Checkpoint-Computer -Description '{safe}' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop\n"
-            "    $msg='OK'; $code=0\n"
+            "    $msg='OK'; $code=0; $created=$true\n"
             "  } catch {\n"
             "    $msg=$_.Exception.Message; $code=1\n"
             "  } finally {\n"
@@ -377,7 +406,7 @@ class RestorePointService:
             "if (-not $afterOk) { Write-Output ('PCO_RESTORE`t0`tverification failed: ' + $afterErr); exit 1 }\n"
             "$new=@($after | Where-Object { -not $before.ContainsKey([int]$_.SequenceNumber) } | "
             "ForEach-Object { [int]$_.SequenceNumber })\n"
-            "if ($new.Count -gt 0) {\n"
+            "if ($new.Count -gt 0 -and $created) {\n"
             "  $seq=($new | Measure-Object -Maximum).Maximum\n"
             "  $desc=($after | Where-Object { [int]$_.SequenceNumber -eq $seq } | "
             "Select-Object -First 1 -ExpandProperty Description)\n"
@@ -430,7 +459,7 @@ class RestorePointService:
                 f"if (Test-Path -LiteralPath '{out_path}') {{ Get-Content -LiteralPath '{out_path}' -Raw -Encoding UTF8 }}; "
                 f"Remove-Item -LiteralPath '{out_path}' -ErrorAction SilentlyContinue; "
                 "exit $p.ExitCode "
-                f"}} catch {{ Write-Error $_.Exception.Message; exit {UAC_CANCELLED_CODE} }}"
+                f"}} catch {{ {_UAC_HANDLER} }}"
             )
         start = (
             f"$p=Start-Process -FilePath '{powershell}' -Verb RunAs -Wait -WindowStyle Hidden "
@@ -441,7 +470,7 @@ class RestorePointService:
             "try { "
             f"{start}; "
             "exit $p.ExitCode "
-            f"}} catch {{ Write-Error $_.Exception.Message; exit {UAC_CANCELLED_CODE} }}"
+            f"}} catch {{ {_UAC_HANDLER} }}"
         )
 
     def _invoke(self, script: str, timeout: float) -> tuple[int, str] | None:
@@ -475,7 +504,7 @@ class RestorePointService:
         # UAC cancel: the wrapper exits with 1223; the message check is only a
         # fallback for lost exit codes — match the precise Start-Process text,
         # not any word "cancel" (which could appear in unrelated output).
-        if code == UAC_CANCELLED_CODE or "operation was canceled" in out.lower():
+        if code == UAC_CANCELLED_CODE or (code != 0 and "operation was canceled" in out.lower()):
             return None
         return code, out
 

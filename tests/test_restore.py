@@ -79,6 +79,8 @@ class FakeRunner:
         self.checkpoint_code = 1
         self.checkpoint_msg = ""
         self.add_point = True
+        self.add_point_on_error = False
+        self.error_reports_point = False
         self.uac_cancel = False
         self.enable_disabled = False
         self.enabled = False
@@ -100,6 +102,13 @@ class FakeRunner:
             self.last_script = script
             if self.checkpoint_error:
                 message = self.checkpoint_msg or "Checkpoint failed"
+                if self.add_point_on_error:
+                    self._seq += 1
+                    self.points.append((self._seq, "other process point"))
+                if self.error_reports_point and "PCO_RESTORE" in script:
+                    self._seq += 1
+                    self.points.append((self._seq, "other process point"))
+                    return self.checkpoint_code, f"PCO_RESTORE\t{self._seq}\tother process point"
                 if "PCO_RESTORE" in script:
                     return self.checkpoint_code, f"PCO_RESTORE\t0\t{message}"
                 return self.checkpoint_code, message
@@ -156,6 +165,21 @@ def test_create_script_does_not_swallow_frequency_restore_failure() -> None:
     assert "$readOk" in script
     assert "Set-ItemProperty" in script and "-ErrorAction Stop" in script
     assert "Remove-ItemProperty" in script
+
+
+def test_create_script_normalizes_label_for_output_protocol() -> None:
+    script = RestorePointService._build_create_script("  line\nbreak\tlabel  ", True)
+    assert "-Description 'line break label'" in script
+    assert "\nbreak\t" not in script
+
+    runner = FakeRunner(admin=False)
+    result = runner.make_service().create("  line\nbreak\tlabel  ")
+    assert result.ok
+    assert result.label == "line break label"
+
+
+def test_list_script_fails_closed_on_cmdlet_errors() -> None:
+    assert RestorePointService._list_script().startswith("$ErrorActionPreference='Stop'; ")
 
 
 # ---------- list ----------
@@ -229,6 +253,59 @@ def test_elevated_script_forwards_child_output_through_result_file() -> None:
         for layer in _decode_all(("-Command", script))
     )
 
+
+def test_elevated_wrapper_only_maps_native_uac_cancel_to_1223() -> None:
+    service = RestorePointService()
+    for result_file in (None, r"C:\Temp\pcopt_restore_test.out"):
+        script = service._elevated_script("Write-Output 'x'", result_file)
+        assert "NativeErrorCode -eq 1223" in script
+        assert "HResult -eq -2147023673" in script
+        assert "catch { Write-Error $_.Exception.Message; exit 1223 }" not in script
+
+
+def test_invoke_fallback_cancel_phrase_ignored_on_success() -> None:
+    service = RestorePointService(
+        run=lambda args, timeout: (0, "PCO_RESTORE\t101\toperation was canceled"),
+        is_admin=lambda: False,
+    )
+    result = service._invoke("Write-Output 'x'", 5.0)
+    assert result == (0, "PCO_RESTORE\t101\toperation was canceled")
+    assert service._invoke("x", 5.0) is not None
+
+    failing = RestorePointService(
+        run=lambda args, timeout: (1, "The operation was canceled by the user."),
+        is_admin=lambda: False,
+    )
+    assert failing._invoke("Write-Output 'x'", 5.0) is None
+
+
+def test_create_fails_when_new_point_appears_but_checkpoint_failed() -> None:
+    admin = FakeRunner(admin=True)
+    admin.checkpoint_error = True
+    admin.checkpoint_code = 1
+    admin.add_point_on_error = True
+    result = admin.make_service().create("PCOptimizer_PRO test")
+    assert not result.ok
+    assert result.status == STATUS_ERROR
+
+    non_admin = FakeRunner(admin=False)
+    non_admin.checkpoint_error = True
+    non_admin.checkpoint_code = 1
+    non_admin.error_reports_point = True
+    result = non_admin.make_service().create("PCOptimizer_PRO test")
+    assert not result.ok
+    assert result.status == STATUS_ERROR
+
+
+def test_combined_script_reports_new_point_only_when_checkpoint_succeeded() -> None:
+    script = FakeRunner(admin=False).make_service()._build_combined_script("label", True)
+    assert "if ($new.Count -gt 0 -and $created)" in script
+    assert "$created=$false" in script
+    checkpoint = script.index("Checkpoint-Computer")
+    mark_created = script.index("$created=$true")
+    assert mark_created > checkpoint
+    assert mark_created < script.index("$after=@()")
+    assert script.index("-and $created") > mark_created
 
 
 # ---------- create ----------
