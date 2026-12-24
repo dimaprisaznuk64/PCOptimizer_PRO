@@ -73,23 +73,65 @@ class CleanerWhitelist:
         with tmp.open("w", encoding="utf-8") as handle:
             json.dump({"patterns": list(self._patterns)}, handle, ensure_ascii=False, indent=2)
         os.replace(tmp, self.store)
+        self._clear_unavailable_marker()
         self._load_error = None
+
+    @property
+    def _unavailable_marker(self) -> Path:
+        return self.store.with_name(self.store.name + ".unavailable")
+
+    def _clear_unavailable_marker(self) -> None:
+        try:
+            self._unavailable_marker.unlink()
+        except OSError:
+            pass
 
     def _quarantine(self) -> str | None:
         stamp = time.strftime("%Y%m%d_%H%M%S")
         target = self.store.with_name(f"{self.store.name}.corrupt-{stamp}")
         try:
-            self.store.replace(target)
-            return str(target)
+            self._unavailable_marker.write_text(
+                json.dumps({"quarantined": target.name}), encoding="utf-8"
+            )
         except OSError:
             return None
+        try:
+            self.store.replace(target)
+        except OSError:
+            self._clear_unavailable_marker()
+            return None
+        return str(target)
+
+    def _load_missing_store(self) -> tuple[str, ...]:
+        marker = self._unavailable_marker
+        try:
+            raw = marker.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return ()
+        except OSError as exc:
+            self._load_error = f"whitelist file is corrupt (quarantined); {exc}; save a new whitelist before cleaning"
+            return ()
+        quarantined = ""
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            data = None
+        if isinstance(data, dict):
+            name = data.get("quarantined")
+            if isinstance(name, str) and name:
+                quarantined = f" moved to {self.store.with_name(name)}"
+        self._load_error = (
+            f"whitelist file is corrupt: previous list was quarantined{quarantined}; "
+            "restore it or save a new whitelist before cleaning"
+        )
+        return ()
 
     def _load(self) -> tuple[str, ...]:
         try:
             with self.store.open("r", encoding="utf-8") as handle:
                 data = json.load(handle)
         except FileNotFoundError:
-            return ()
+            return self._load_missing_store()
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             quarantined = self._quarantine()
             detail = f" moved to {quarantined}" if quarantined else " (could not quarantine)"
@@ -104,6 +146,7 @@ class CleanerWhitelist:
             detail = f" moved to {quarantined}" if quarantined else " (could not quarantine)"
             self._load_error = f"whitelist file has an invalid format;{detail}"
             return ()
+        self._clear_unavailable_marker()
         values: Iterable[object] = raw
         return tuple(
             dict.fromkeys(

@@ -540,6 +540,8 @@ def test_default_targets_include_safe_cache_only_targets(monkeypatch, tmp_path) 
     assert by_id[RECYCLE_BIN_ID].selected_by_default is False
     assert by_id[STANDBY_CACHE_ID].selected_by_default is False
     assert by_id["user_temp"].selected_by_default is True
+    assert by_id["user_temp"].min_age_days == 1
+    assert by_id["windows_temp"].min_age_days == 1
 
 
 def test_scan_collects_largest_details_and_truncation(tmp_path) -> None:
@@ -623,6 +625,55 @@ def test_scan_and_clean_skip_whitelisted_paths(tmp_path) -> None:
     assert not drop.exists()
 
 
+@pytest.mark.parametrize("rule", ["full_path", "name", "mask"])
+def test_clean_prunes_whitelisted_directories_like_scan(tmp_path, rule) -> None:
+    root = tmp_path / "cache"
+    keep_dir = root / "keep"
+    keep_dir.mkdir(parents=True)
+    kept = keep_dir / "inside.bin"
+    kept.write_bytes(b"k" * 32)
+    drop = root / "drop.bin"
+    drop.write_bytes(b"d" * 64)
+    whitelist = CleanerWhitelist(store=tmp_path / "whitelist.json")
+    if rule == "full_path":
+        assert whitelist.add(str(keep_dir)) is True
+    elif rule == "name":
+        assert whitelist.add("keep") is True
+    else:
+        assert whitelist.add("*/keep") is True
+    target = CleanTarget("cached", "Cached", "System", paths=(str(root),))
+    service = CleanerService([target], whitelist)
+
+    scan = service.scan(target)
+    outcome = service.clean(target)
+
+    assert scan.files == 1
+    assert scan.bytes == 64
+    assert outcome.files_deleted == 1
+    assert outcome.freed_bytes == 64
+    assert kept.exists()
+    assert not drop.exists()
+
+
+def test_corrupt_whitelist_still_blocks_cleaning_after_restart(tmp_path) -> None:
+    root = tmp_path / "cache"
+    root.mkdir()
+    victim = root / "drop.bin"
+    victim.write_bytes(b"x" * 128)
+    store = tmp_path / "whitelist.json"
+    store.write_text("{not-json", encoding="utf-8")
+    CleanerWhitelist(store)
+    restarted = CleanerWhitelist(store)
+    target = CleanTarget("cached", "Cached", "System", paths=(str(root),))
+    service = CleanerService([target], restarted)
+
+    outcome = service.clean(target)
+
+    assert victim.exists()
+    assert outcome.freed_bytes == 0
+    assert outcome.error and "whitelist unavailable" in outcome.error
+
+
 def test_corrupt_whitelist_blocks_cleaning(tmp_path) -> None:
     root = tmp_path / "cache"
     root.mkdir()
@@ -685,6 +736,53 @@ def test_page_whitelist_action_saves_patterns(qapp, tmp_path, monkeypatch) -> No
     page = InteractiveCleaner(CleanerService(), whitelist=whitelist)
     page.open_whitelist()
     assert whitelist.patterns == ("new",)
+
+
+def test_page_whitelist_empty_save_clears_quarantine(qapp, tmp_path, monkeypatch) -> None:
+    store = tmp_path / "whitelist.json"
+    store.write_text("{not-json", encoding="utf-8")
+    whitelist = CleanerWhitelist(store)
+    assert whitelist.load_error
+
+    class FakeDialog:
+        def __init__(self, _whitelist, _parent=None) -> None:
+            self.patterns: list[str] = []
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr("app.ui.cleaner._WhitelistDialog", FakeDialog)
+    page = InteractiveCleaner(CleanerService(), whitelist=whitelist)
+    page._ask_lost_whitelist = lambda: True
+    page.open_whitelist()
+
+    assert whitelist.load_error is None
+    assert not (tmp_path / "whitelist.json.unavailable").exists()
+    assert CleanerWhitelist(store).load_error is None
+
+
+def test_page_lost_whitelist_decline_keeps_quarantine(qapp, tmp_path, monkeypatch) -> None:
+    store = tmp_path / "whitelist.json"
+    store.write_text("{not-json", encoding="utf-8")
+    whitelist = CleanerWhitelist(store)
+    assert whitelist.load_error
+
+    class FakeDialog:
+        def __init__(self, _whitelist, _parent=None) -> None:
+            self.patterns = ["new"]
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr("app.ui.cleaner._WhitelistDialog", FakeDialog)
+    page = InteractiveCleaner(CleanerService(), whitelist=whitelist)
+    page._ask_lost_whitelist = lambda: False
+    page.open_whitelist()
+
+    assert whitelist.patterns == ()
+    assert whitelist.load_error is not None
+    assert (tmp_path / "whitelist.json.unavailable").exists()
+    assert CleanerWhitelist(store).load_error is not None
 
 
 def test_page_corrupt_whitelist_blocks_clean_and_shows_status(qapp, tmp_path) -> None:

@@ -94,7 +94,7 @@ EN: dict[str, str] = {
     "tip_nav_health": "Health score with per-finding actions",
     "tip_nav_settings": "Language, theme, scale, alerts and updates",
     "sidebar_user_title": "Your PC is in safe hands",
-    "sidebar_user_sub": "PCOptimizer PRO v2.5.0",
+    "sidebar_user_sub": "PCOptimizer PRO v2.5.1",
     "sidebar_status_ok": "System healthy",
 
     # Top bar
@@ -518,6 +518,7 @@ EN: dict[str, str] = {
     "clean_whitelist_empty": "No exclusions yet",
     "clean_whitelist_saved": "Whitelist saved ({count} rules)",
     "clean_whitelist_error": "Whitelist unavailable — cleaning blocked: {msg}",
+    "clean_whitelist_lost_confirm": "The previous whitelist was corrupt and quarantined. Old exclusions are lost. Continue with a new list?",
     "clean_cancel": "Cancel",
     "clean_schedule_btn": "Schedule",
     "clean_schedule_title": "Cleaner schedule",

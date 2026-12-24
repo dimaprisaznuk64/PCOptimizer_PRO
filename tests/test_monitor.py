@@ -141,6 +141,7 @@ def test_monitor_refresh_after_task_deleted(qapp) -> None:
     page.refresh_memory_processes()
     assert page._proc_task is not None
     assert _wait_until(qapp, lambda: page.proc_table.rowCount() == 2)
+    assert _wait_until(qapp, lambda: page._proc_task is None)
 
 
 def test_main_window_broadcast_reaches_monitor(qapp) -> None:

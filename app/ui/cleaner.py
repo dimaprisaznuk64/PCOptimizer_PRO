@@ -476,9 +476,21 @@ class CleanerPage(QWidget):
         )
         return answer == QMessageBox.StandardButton.Yes
 
+    def _ask_lost_whitelist(self) -> bool:
+        answer = QMessageBox.question(
+            self,
+            tr("clean_whitelist_title"),
+            tr("clean_whitelist_lost_confirm"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
     def open_whitelist(self) -> None:
         dialog = _WhitelistDialog(self._whitelist, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        if self._whitelist.load_error and not self._ask_lost_whitelist():
             return
         wanted = set(dialog.patterns)
         for pattern in tuple(self._whitelist.patterns):
@@ -486,6 +498,7 @@ class CleanerPage(QWidget):
                 self._whitelist.remove(pattern)
         for pattern in dialog.patterns:
             self._whitelist.add(pattern)
+        self._whitelist.save()
         self.status_label.setText(
             self._whitelist_status_text()
             or tr("clean_whitelist_saved", count=len(dialog.patterns))

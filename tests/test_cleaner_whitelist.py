@@ -65,6 +65,54 @@ def test_corrupt_store_starts_empty_and_reports_error(tmp_path) -> None:
     assert quarantined[0].read_text(encoding="utf-8") == "{not-json"
 
 
+def test_corrupt_quarantine_keeps_cleaning_blocked_after_restart(tmp_path) -> None:
+    store = tmp_path / "whitelist.json"
+    store.write_text("{not-json", encoding="utf-8")
+    first = CleanerWhitelist(store)
+    assert first.load_error and "corrupt" in first.load_error
+    marker = tmp_path / "whitelist.json.unavailable"
+    assert marker.exists()
+    assert len(list(tmp_path.glob("whitelist.json.corrupt-*"))) == 1
+
+    second = CleanerWhitelist(store)
+    assert second.patterns == ()
+    assert second.load_error and "corrupt" in second.load_error
+    assert len(list(tmp_path.glob("whitelist.json.corrupt-*"))) == 1
+
+    assert second.add("keep.bin") is True
+    assert second.load_error is None
+    assert not marker.exists()
+    assert CleanerWhitelist(store).load_error is None
+
+
+def test_quarantine_keeps_store_when_marker_cannot_be_written(tmp_path) -> None:
+    store = tmp_path / "whitelist.json"
+    store.write_text("{not-json", encoding="utf-8")
+    (tmp_path / "whitelist.json.unavailable").mkdir()
+
+    whitelist = CleanerWhitelist(store)
+
+    assert whitelist.load_error and "corrupt" in whitelist.load_error
+    assert store.exists()
+    assert not list(tmp_path.glob("whitelist.json.corrupt-*"))
+    assert CleanerWhitelist(store).load_error
+
+
+def test_valid_store_clears_stale_unavailable_marker(tmp_path) -> None:
+    store = tmp_path / "whitelist.json"
+    marker = tmp_path / "whitelist.json.unavailable"
+    marker.write_text('{"quarantined": "whitelist.json.corrupt-old"}', encoding="utf-8")
+
+    whitelist = CleanerWhitelist(store)
+    assert whitelist.load_error and "corrupt" in whitelist.load_error
+    assert marker.exists()
+
+    store.write_text('{"patterns": []}', encoding="utf-8")
+    restored = CleanerWhitelist(store)
+    assert restored.load_error is None
+    assert not marker.exists()
+
+
 def test_invalid_format_is_reported_and_recoverable(tmp_path) -> None:
     store = tmp_path / "whitelist.json"
     store.write_text('{"patterns": "keep.bin"}', encoding="utf-8")

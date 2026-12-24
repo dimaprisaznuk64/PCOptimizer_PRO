@@ -191,6 +191,7 @@ def default_targets() -> list[CleanTarget]:
             "System",
             paths=(temp,),
             note="%TEMP%",
+            min_age_days=1,
         ),
         CleanTarget(
             "windows_temp",
@@ -199,6 +200,7 @@ def default_targets() -> list[CleanTarget]:
             paths=(os.path.join(windir, "Temp"),),
             note="needs administrator for full access",
             selected_by_default=False,
+            min_age_days=1,
         ),
         CleanTarget(
             "windows_update",
@@ -522,6 +524,7 @@ class CleanerService:
                     name
                     for name in dirnames
                     if not _is_link_or_junction(os.path.join(dirpath, name))
+                    and not self.whitelist.is_excluded(os.path.join(dirpath, name))
                 ]
                 empty_dirs.append(dirpath)
                 for filename in filenames:
