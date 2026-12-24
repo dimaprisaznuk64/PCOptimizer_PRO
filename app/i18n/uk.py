@@ -94,7 +94,7 @@ UA: dict[str, str] = {
     "tip_nav_health": "Оцінка здоров'я з діями для кожної проблеми",
     "tip_nav_settings": "Мова, тема, масштаб, алерти та оновлення",
     "sidebar_user_title": "Твій ПК у надійних руках",
-    "sidebar_user_sub": "PCOptimizer PRO v2.5.1",
+    "sidebar_user_sub": "PCOptimizer PRO v2.5.2",
     "sidebar_status_ok": "Система в нормі",
 
     # Top bar
@@ -241,6 +241,7 @@ UA: dict[str, str] = {
     "status_busy": "Активне навантаження",
     "status_high": "Високе навантаження",
     "status_no_sensor": "Немає даних датчиків",
+    "status_attention": "Потребує уваги",
 
     # Tray
     "tray_open": "Відкрити PCOptimizer",
@@ -275,6 +276,7 @@ UA: dict[str, str] = {
     "dash_verdict_high": "Твій ПК під високим навантаженням",
     "dash_verdict_active": "Система активно працює",
     "dash_verdict_ok": "Все працює стабільно. Твій ПК у відмінному стані.",
+    "dash_verdict_attention": "Є проблеми. Переглянь «Здоров'я системи».",
     "dash_hud_status": "СТАН СИСТЕМИ",
     "dash_cpu": "Процесор",
     "dash_mem": "Пам'ять",

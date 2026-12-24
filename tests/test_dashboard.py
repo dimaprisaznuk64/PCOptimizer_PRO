@@ -4,6 +4,7 @@ import json
 import threading
 import time
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetrics
 from PySide6.QtTest import QSignalSpy, QTest
@@ -454,3 +455,39 @@ def test_process_load_labels_scale_with_ui(qapp) -> None:
         assert cpu_label.minimumWidth() >= QFontMetrics(cpu_label.font()).horizontalAdvance("36.1%")
     finally:
         theme.set_ui_scale(original)
+
+
+@pytest.mark.parametrize(
+    ("score", "expected_key"),
+    [(69, "dash_verdict_attention"), (70, "dash_verdict_ok"), (None, "dash_verdict_ok")],
+)
+def test_dashboard_verdict_reflects_health_score(qapp, score, expected_key) -> None:
+    from app.ui.activity import ActivityLog
+
+    log = ActivityLog.instance()
+    log.health = None if score is None else (score, "Grade")
+    try:
+        page = DashboardPage()
+        page.apply_snapshot(
+            SensorManager([MockBackend(cpu_percent=10.0, memory_percent=20.0)]).snapshot()
+        )
+        assert page._verdict_key == expected_key
+        assert page.verdict.text() == tr(expected_key)
+    finally:
+        log.health = None
+
+
+@pytest.mark.parametrize("score", [69, 70, None])
+def test_dashboard_verdict_keeps_load_verdict_over_health(qapp, score) -> None:
+    from app.ui.activity import ActivityLog
+
+    log = ActivityLog.instance()
+    log.health = None if score is None else (score, "Grade")
+    try:
+        page = DashboardPage()
+        page.apply_snapshot(
+            SensorManager([MockBackend(cpu_percent=80.0, memory_percent=20.0)]).snapshot()
+        )
+        assert page._verdict_key == "dash_verdict_active"
+    finally:
+        log.health = None

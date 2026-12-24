@@ -94,7 +94,7 @@ EN: dict[str, str] = {
     "tip_nav_health": "Health score with per-finding actions",
     "tip_nav_settings": "Language, theme, scale, alerts and updates",
     "sidebar_user_title": "Your PC is in safe hands",
-    "sidebar_user_sub": "PCOptimizer PRO v2.5.1",
+    "sidebar_user_sub": "PCOptimizer PRO v2.5.2",
     "sidebar_status_ok": "System healthy",
 
     # Top bar
@@ -241,6 +241,7 @@ EN: dict[str, str] = {
     "status_busy": "Busy",
     "status_high": "High load",
     "status_no_sensor": "No sensor data",
+    "status_attention": "Needs attention",
 
     # Tray
     "tray_open": "Open PCOptimizer",
@@ -275,6 +276,7 @@ EN: dict[str, str] = {
     "dash_verdict_high": "Your PC is under heavy load",
     "dash_verdict_active": "System is working actively",
     "dash_verdict_ok": "All stable. Your PC is in great shape.",
+    "dash_verdict_attention": "Issues found. Check System Health.",
     "dash_hud_status": "SYSTEM STATUS",
     "dash_cpu": "CPU",
     "dash_mem": "Memory",

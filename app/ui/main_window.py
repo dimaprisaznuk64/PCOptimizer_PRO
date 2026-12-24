@@ -914,8 +914,15 @@ class MainWindow(QMainWindow):
             self.sidebar.set_health(tr("status_busy"), "warn")
             self.topbar.set_status(tr("status_busy"), "warn")
         else:
-            self.sidebar.set_health(tr("status_healthy"), "ok")
-            self.topbar.set_status(tr("status_healthy"), "ok")
+            from .activity import ActivityLog
+
+            health = ActivityLog.instance().health
+            if health is not None and health[0] < 70:
+                key, level = "status_attention", "warn"
+            else:
+                key, level = "status_healthy", "ok"
+            self.sidebar.set_health(tr(key), level)
+            self.topbar.set_status(tr(key), level)
 
     def _update_tray_tooltip(self, snapshot) -> None:
         if self.tray is None or not self.settings.get("tray_metrics"):

@@ -1,5 +1,7 @@
 ﻿from __future__ import annotations
 
+import pytest
+
 from app.ui.main_window import MainWindow
 from app.ui.sidebar import NAV_ITEMS
 
@@ -620,3 +622,47 @@ def test_main_window_wires_overlay_controls(qapp, tmp_path) -> None:
     window.close_overlay()
     assert overlay.closed == 1
     window.close()
+
+
+@pytest.mark.parametrize(
+    ("score", "expected_key"),
+    [(69, "status_attention"), (70, "status_healthy"), (None, "status_healthy")],
+)
+def test_sidebar_status_reflects_health_score(qapp, score, expected_key) -> None:
+    from app.i18n import tr
+    from app.sensors import MockBackend, SensorManager
+    from app.ui.activity import ActivityLog
+
+    log = ActivityLog.instance()
+    log.health = None if score is None else (score, "Grade")
+    try:
+        window = MainWindow()
+        window.handle_snapshot(
+            SensorManager([MockBackend(cpu_percent=10.0, memory_percent=20.0)]).snapshot()
+        )
+        expected = tr(expected_key)
+        assert window.sidebar._status_text == expected
+        assert window.topbar.status.text() == f"● {expected}"
+        window.close()
+    finally:
+        log.health = None
+
+
+@pytest.mark.parametrize("score", [69, 70, None])
+def test_sidebar_status_keeps_load_status_over_health(qapp, score) -> None:
+    from app.i18n import tr
+    from app.sensors import MockBackend, SensorManager
+    from app.ui.activity import ActivityLog
+
+    log = ActivityLog.instance()
+    log.health = None if score is None else (score, "Grade")
+    try:
+        window = MainWindow()
+        window.handle_snapshot(
+            SensorManager([MockBackend(cpu_percent=80.0, memory_percent=20.0)]).snapshot()
+        )
+        assert window.sidebar._status_text == tr("status_busy")
+        assert window.topbar.status.text() == f"● {tr('status_busy')}"
+        window.close()
+    finally:
+        log.health = None

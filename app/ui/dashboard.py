@@ -598,6 +598,8 @@ class DashboardPage(QWidget):
             self._verdict_key = "dash_verdict_high"
         elif peak >= 75:
             self._verdict_key = "dash_verdict_active"
+        elif (health := ActivityLog.instance().health) is not None and health[0] < 70:
+            self._verdict_key = "dash_verdict_attention"
         else:
             self._verdict_key = "dash_verdict_ok"
         self.verdict.setText(tr(self._verdict_key))
