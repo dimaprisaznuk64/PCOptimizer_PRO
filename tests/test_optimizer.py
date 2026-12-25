@@ -21,6 +21,7 @@ from app.optimizer.service import (
     VISUAL_PERFORMANCE,
     VISUAL_VALUE,
     parse_active_guid,
+    parse_active_scheme_name,
 )
 from app.restore import STATUS_CREATED, STATUS_ERROR, RestoreResult
 from app.ui.optimizer import OptimizerPage
@@ -44,6 +45,7 @@ class FakeSystem:
 
     def __init__(self) -> None:
         self.power_guid = GUID_BALANCED
+        self.power_name = "name"
         self.reg: dict[tuple[str, str, str], int] = {
             ("HKCU", GAMEMODE_KEY, GAMEMODE_VALUE): 1,
             ("HKCU", VISUAL_KEY, VISUAL_VALUE): 0,
@@ -62,7 +64,7 @@ class FakeSystem:
         if args[:2] == ("powercfg", "/getactivescheme"):
             if self.fail_powercfg:
                 return 1, "error"
-            return 0, f"power scheme GUID: {self.power_guid} (name)"
+            return 0, f"power scheme GUID: {self.power_guid} ({self.power_name})"
         if args[:2] == ("powercfg", "/setactive"):
             if self.fail_powercfg:
                 return 1, "denied"
@@ -163,6 +165,33 @@ def test_parse_active_guid_ukrainian_localized() -> None:
 
 def test_parse_active_guid_no_match() -> None:
     assert parse_active_guid("something went wrong") is None
+
+
+def test_parse_active_scheme_name_english_and_localized() -> None:
+    en = "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)"
+    uk = "GUID схеми живлення: e5b83721-9279-4318-a165-35f3f222cdaf  (Максимальна продуктивність)"
+    assert parse_active_scheme_name(en) == "Balanced"
+    assert parse_active_scheme_name(uk) == "Максимальна продуктивність"
+
+
+def test_parse_active_scheme_name_missing() -> None:
+    assert parse_active_scheme_name("something went wrong") is None
+    assert parse_active_scheme_name("Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e") is None
+
+
+def test_state_custom_power_plan_uses_powercfg_name(fake, tmp_path) -> None:
+    fake.power_guid = "e5b83721-9279-4318-a165-35f3f222cdaf"
+    fake.power_name = "Максимальна продуктивність"
+    state = fake.make_service(tmp_path).state()
+    assert state.power_guid == "e5b83721-9279-4318-a165-35f3f222cdaf"
+    assert state.power_name == "Максимальна продуктивність"
+    assert state.errors == ()
+
+
+def test_state_known_power_plan_ignores_localized_label(fake, tmp_path) -> None:
+    fake.power_name = "Збалансована"
+    state = fake.make_service(tmp_path).state()
+    assert state.power_name == "Balanced"
 
 
 # ---------- state ----------
@@ -685,6 +714,21 @@ def test_optimizer_page_loads_state(qapp, tmp_path) -> None:
     assert "Balanced" in page.state_rows["power"].text()
     assert "on" in page.state_rows["game_mode"].text()
     assert not page.state_errors.isVisible()
+
+
+def test_optimizer_apply_buttons_enabled_after_first_load(qapp, tmp_path) -> None:
+    from PySide6.QtWidgets import QPushButton
+
+    service = FakeOptimizerService(tmp_path)
+    page = OptimizerPage(service=service)
+    page.start_refresh()
+    assert _wait_until(qapp, lambda: page._state is not None and page._task is None)
+    buttons = [
+        button
+        for card, _label in page.profile_cards.values()
+        for button in card.findChildren(QPushButton)
+    ]
+    assert buttons and all(button.isEnabled() for button in buttons)
 
 
 def test_optimizer_page_wrapped_text_fits_at_high_scale(qapp, tmp_path) -> None:

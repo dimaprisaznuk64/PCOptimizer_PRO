@@ -128,6 +128,21 @@ def parse_active_guid(output: str) -> str | None:
     return match.group(1).lower() if match else None
 
 
+def parse_active_scheme_name(output: str) -> str | None:
+    """Return the power scheme display name shown in ``powercfg`` output."""
+    match = _GUID_RE.search(output)
+    if not match:
+        return None
+    tail = output[match.end():]
+    line = tail.splitlines()[0] if tail else ""
+    left = line.find("(")
+    right = line.rfind(")")
+    if left == -1 or right <= left + 1:
+        return None
+    name = " ".join(line[left + 1:right].split())
+    return name or None
+
+
 class OptimizerService:
     def __init__(
         self,
@@ -160,7 +175,7 @@ class OptimizerService:
 
     def state(self) -> OptimizerState:
         errors: list[str] = []
-        power_guid = self._active_power_guid()
+        power_guid, power_label = self._active_power_scheme()
         if power_guid is None:
             errors.append("cannot read active power plan")
         game_mode, game_err = self._reg_get_dword("HKCU", GAMEMODE_KEY, GAMEMODE_VALUE)
@@ -174,9 +189,10 @@ class OptimizerService:
         visual, visual_err = self._reg_get_dword("HKCU", VISUAL_KEY, VISUAL_VALUE)
         if visual_err:
             errors.append(visual_err)
+        power_name = PLAN_NAMES.get(power_guid or "") or power_label or "Unknown"
         return OptimizerState(
             power_guid=power_guid,
-            power_name=PLAN_NAMES.get(power_guid or "", "Unknown"),
+            power_name=power_name,
             game_mode=game_mode_bool,
             hags=hags,
             visual_fx=visual,
@@ -185,11 +201,11 @@ class OptimizerService:
             errors=tuple(errors),
         )
 
-    def _active_power_guid(self) -> str | None:
+    def _active_power_scheme(self) -> tuple[str | None, str | None]:
         code, out = self._run(("powercfg", "/getactivescheme"), 15.0)
         if code != 0:
-            return None
-        return parse_active_guid(out)
+            return None, None
+        return parse_active_guid(out), parse_active_scheme_name(out)
 
     # ---------- apply ----------
 

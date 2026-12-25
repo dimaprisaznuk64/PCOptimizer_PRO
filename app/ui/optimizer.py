@@ -362,11 +362,12 @@ class OptimizerPage(QWidget):
 
     def _apply_state(self, result: object) -> None:
         self._task = None
-        self._set_busy(False)
         if not isinstance(result, OptimizerState):
+            self._set_busy(False)
             self.status_label.setText(tr("opt_load_failed", msg=result))
             return
         self._state = result
+        self._set_busy(False)
         self._render_state(result)
         self._render_preview()
         self.revert_button.setEnabled(self._service.backup_exists())

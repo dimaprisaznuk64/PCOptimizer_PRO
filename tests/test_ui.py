@@ -648,6 +648,21 @@ def test_sidebar_status_reflects_health_score(qapp, score, expected_key) -> None
         log.health = None
 
 
+@pytest.mark.parametrize("level", ["warn", "danger"])
+def test_sidebar_status_level_color_comes_from_theme(qapp, level) -> None:
+    from app.ui import theme as tract
+    from app.ui.sidebar import Sidebar
+
+    bar = Sidebar()
+    try:
+        bar.set_health("Attention", level)
+        assert bar.status.property("level") == level
+        assert "color" not in bar.status.styleSheet()
+    finally:
+        bar.deleteLater()
+    assert f'QLabel#sysStatus[level="{level}"]' in tract.build_stylesheet()
+
+
 @pytest.mark.parametrize("score", [69, 70, None])
 def test_sidebar_status_keeps_load_status_over_health(qapp, score) -> None:
     from app.i18n import tr

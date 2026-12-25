@@ -21,7 +21,6 @@ from .theme import (
     C1,
     LOGO_SIZE,
     NAV_ICON_SIZE,
-    OK,
     ON_ACCENT,
     PADDING_LG,
     PADDING_SM,
@@ -266,7 +265,7 @@ class Sidebar(QWidget):
         self.status = QLabel(f"● {self._status_text}")
         self.status.setObjectName("sysStatus")
         self.status.setProperty("level", "ok")
-        self.status.setStyleSheet(f"font-size: {T_SMALL}px; font-weight: 600; color: {OK}; padding: {ls(4)}px {PADDING_LG}px;")
+        self.status.setStyleSheet(f"font-size: {T_SMALL}px; font-weight: 600; padding: {ls(4)}px {PADDING_LG}px;")
         bottom_layout.addWidget(self.status)
         self._bottom = bottom
         layout.addWidget(bottom)
@@ -318,13 +317,13 @@ class Sidebar(QWidget):
             self.status.setText("●")
             self.status.setToolTip(self._status_text)
             self.status.setStyleSheet(
-                f"font-size: {T_SMALL}px; font-weight: 600; color: {OK}; padding: {ls(4)}px 0px;"
+                f"font-size: {T_SMALL}px; font-weight: 600; padding: {ls(4)}px 0px;"
             )
         else:
             self.status.setText(f"● {self._status_text}")
             self.status.setToolTip("")
             self.status.setStyleSheet(
-                f"font-size: {T_SMALL}px; font-weight: 600; color: {OK}; padding: {ls(4)}px {PADDING_LG}px;"
+                f"font-size: {T_SMALL}px; font-weight: 600; padding: {ls(4)}px {PADDING_LG}px;"
             )
 
     def resizeEvent(self, event) -> None:
