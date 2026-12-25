@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetrics
 from PySide6.QtTest import QSignalSpy, QTest
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QGraphicsDropShadowEffect, QLabel, QPushButton
 
 from app.history import HistorySample, PerformanceHistory
 from app.i18n import tr
@@ -182,6 +182,21 @@ def test_dashboard_has_no_status_strip(qapp) -> None:
     s = SensorManager([MockBackend(cpu_percent=42.0, memory_percent=60.0)]).snapshot()
     page.apply_snapshot(s)
     assert page.cpu.value.text() == "42%"
+
+
+def test_dashboard_header_uses_clean_greeting_without_hud_tag(qapp) -> None:
+    page = DashboardPage()
+    assert not page.findChildren(QLabel, "hudTag")
+    assert page.greeting.objectName() == "greeting"
+
+
+def test_dashboard_health_button_uses_theme_properties(qapp) -> None:
+    page = DashboardPage()
+    button = page.health_card.button
+    assert button.property("primary") is True
+    assert button.property("compact") is True
+    assert button.styleSheet() == ""
+    assert isinstance(page.health_card.graphicsEffect(), QGraphicsDropShadowEffect)
 
 
 def test_dashboard_notifications_hidden_when_empty(qapp) -> None:

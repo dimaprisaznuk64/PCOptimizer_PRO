@@ -268,6 +268,25 @@ def test_folder_items_and_remove_undo(tmp_path, monkeypatch) -> None:
     assert (startup / "helper.lnk").exists()
 
 
+def test_folder_undo_refuses_to_overwrite_existing_shortcut(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("app.startup.service._resolve_lnk", lambda p: p)
+    service, startup = _make_folder_service(tmp_path)
+    item = service._folder_items(str(startup), "Startup folder")[0]
+    service.remove(item)
+
+    new_content = b"new shortcut installed after removal"
+    (startup / "helper.lnk").write_bytes(new_content)
+
+    with pytest.raises(StartupError, match="already exists"):
+        service.undo_last()
+
+    assert (startup / "helper.lnk").read_bytes() == new_content
+    history = service.backup_dir / "history.jsonl"
+    assert history.read_text(encoding="utf-8").strip()
+    entry = json.loads(history.read_text(encoding="utf-8").splitlines()[-1])
+    assert Path(entry["stored"]).exists()
+
+
 def test_folder_toggle_uses_approved(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr("app.startup.service._resolve_lnk", lambda p: p)
     service, startup = _make_folder_service(tmp_path)

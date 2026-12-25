@@ -461,6 +461,41 @@ def test_apply_ignores_unrelated_unreadable_value(fake, tmp_path) -> None:
     assert service.backup_exists()
 
 
+@pytest.mark.parametrize("hags_value", [None, 1, 2])
+def test_revert_balanced_without_admin_does_not_request_elevation(
+    fake, tmp_path, hags_value
+) -> None:
+    fake.admin = False
+    if hags_value is not None:
+        fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] = hags_value
+    service = fake.make_service(tmp_path)
+
+    applied = service.apply_profile("BALANCED", with_restore_point=False)
+    assert applied.errors == ()
+    assert service.backup_exists()
+
+    reverted = service.revert()
+    assert reverted.errors == ()
+    assert fake.elevated == []
+    assert not service.backup_exists()
+    if hags_value is None:
+        assert ("HKLM", HAGS_KEY, HAGS_VALUE) not in fake.reg
+    else:
+        assert fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] == hags_value
+
+
+def test_hags_noop_write_without_admin_does_not_elevate(fake, tmp_path) -> None:
+    fake.admin = False
+    fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] = 2
+    service = fake.make_service(tmp_path)
+
+    report = service.apply_profile("GAMING", with_restore_point=False)
+
+    assert report.errors == ()
+    assert fake.elevated == []
+    assert fake.reg[("HKLM", HAGS_KEY, HAGS_VALUE)] == 2
+
+
 def test_revert_removes_hags_without_admin(fake, tmp_path) -> None:
     fake.admin = False
     service = fake.make_service(tmp_path)

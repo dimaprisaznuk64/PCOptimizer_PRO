@@ -80,12 +80,44 @@ def test_terminate_missing_pid_raises() -> None:
 def test_terminate_real_subprocess() -> None:
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
-        assert ProcessService().terminate(child.pid) is True
+        created = psutil.Process(child.pid).create_time()
+        assert ProcessService().terminate(child.pid, create_time=created) is True
         child.wait(timeout=5)
     finally:
         if child.poll() is None:
             child.kill()
             child.wait(timeout=5)
+
+
+def test_terminate_refuses_when_pid_was_reused(monkeypatch: pytest.MonkeyPatch) -> None:
+    killed: list[str] = []
+
+    class FakeProc:
+        def create_time(self) -> float:
+            return 200.0
+
+        def name(self) -> str:
+            return "other.exe"
+
+        def exe(self) -> str:
+            return r"C:\other.exe"
+
+        def terminate(self) -> None:
+            killed.append("terminate")
+
+        def kill(self) -> None:
+            killed.append("kill")
+
+        def wait(self, timeout=None) -> None:
+            return None
+
+        def is_running(self) -> bool:
+            return False
+
+    monkeypatch.setattr("app.processes.service.psutil.Process", lambda pid: FakeProc())
+    with pytest.raises(ProcessNotFound, match="replaced"):
+        ProcessService().terminate(4242, create_time=100.0)
+    assert killed == []
 
 
 def test_terminate_returns_false_when_process_does_not_exit_in_time(
@@ -132,6 +164,7 @@ class StubService:
     def __init__(self, rows: list[ProcessInfo]) -> None:
         self.rows = rows
         self.terminated: list[int] = []
+        self.terminated_create_times: list[float | None] = []
 
     def list(self) -> list[ProcessInfo]:
         return list(self.rows)
@@ -139,11 +172,14 @@ class StubService:
     def details(self, pid: int) -> ProcessInfo:
         return next(r for r in self.rows if r.pid == pid)
 
-    def terminate(self, pid: int, force: bool = False) -> bool:
+    def terminate(
+        self, pid: int, force: bool = False, *, create_time: float | None = None
+    ) -> bool:
         info = self.details(pid)
         if info.protected_reason:
             raise ProtectedProcessError(info.protected_reason)
         self.terminated.append(pid)
+        self.terminated_create_times.append(create_time)
         return True
 
 
@@ -225,6 +261,7 @@ def test_page_end_process_flow(qapp) -> None:
     page._select_pid(600)
     page.end_selected()
     assert service.terminated == [600]
+    assert service.terminated_create_times == [service.details(600).create_time]
     assert "Ended helper.exe" in page.status_label.text()
 
 

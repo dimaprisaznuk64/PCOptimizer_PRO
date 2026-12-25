@@ -879,25 +879,6 @@ QPushButton[navGroup="true"][compact="true"] {{
     font-size: {T_MICRO}px;
     letter-spacing: {TRACK_NORMAL};
 }}
-QScrollBar:vertical {{
-    background: transparent;
-    width: 6px;
-    margin: 0px;
-}}
-QScrollBar::handle:vertical {{
-    background: {BORDER};
-    min-height: 24px;
-    border-radius: 3px;
-}}
-QScrollBar::handle:vertical:hover {{
-    background: {BORDER_HI};
-}}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
-    height: 0px;
-}}
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
-    background: transparent;
-}}
 QWidget#sidebarFooter {{
     border-top: 1px solid {BORDER};
 }}
@@ -1347,15 +1328,31 @@ QLineEdit {{
     border: 1px solid {BORDER};
     border-radius: {RADIUS_SM}px;
     padding: 5px {SPACING_MD}px;
+    min-height: 24px;
     selection-background-color: {ACCENT};
-    selection-color: #ffffff;
+    selection-color: {ON_ACCENT};
 }}
 QLineEdit#qt_spinbox_lineedit {{
     background: transparent;
     border: none;
     padding: 0px;
+    min-height: 0px;
 }}
 QLineEdit:focus {{
+    border-color: {ACCENT};
+}}
+QLineEdit:disabled {{
+    color: {TEXT_DIM};
+}}
+QPlainTextEdit, QTextEdit {{
+    background: {PANEL_ALT};
+    border: 1px solid {BORDER};
+    border-radius: {RADIUS_SM}px;
+    padding: {SPACING_SM}px;
+    selection-background-color: {ACCENT};
+    selection-color: {ON_ACCENT};
+}}
+QPlainTextEdit:focus, QTextEdit:focus {{
     border-color: {ACCENT};
 }}
 QPushButton[secondary="true"] {{
@@ -1400,7 +1397,6 @@ QPushButton {{
     font-size: {T_BODY}px;
     font-weight: 600;
     padding: {SPACING_SM}px {SPACING_LG}px;
-    font-weight: 600;
 }}
 QPushButton:hover {{
     border-color: {ACCENT};
@@ -1439,6 +1435,10 @@ QPushButton[primary="true"]:disabled {{
     border-color: transparent;
     color: {TEXT_DIM};
 }}
+QPushButton[primary="true"][compact="true"] {{
+    padding: 4px {SPACING_MD}px;
+    border-radius: {RADIUS_SM}px;
+}}
 QToolTip {{
     background: {PANEL_ALT};
     color: {TEXT};
@@ -1468,6 +1468,9 @@ QComboBox, QSpinBox {{
     border-radius: {RADIUS_SM}px;
     padding: 5px {SPACING_MD}px;
     min-height: 24px;
+}}
+QSpinBox {{
+    min-height: 21px;
 }}
 QComboBox {{
     padding-right: 28px;

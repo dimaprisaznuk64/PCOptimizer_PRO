@@ -513,6 +513,10 @@ class StartupService:
             source = Path(str(entry["stored"]))
             target = Path(str(entry["original"]))
             if source.exists():
+                if target.exists():
+                    raise StartupError(
+                        f"cannot restore {target.name}: a file with that name already exists"
+                    )
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _move_file(source, target)
             elif not target.exists():

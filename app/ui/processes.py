@@ -497,7 +497,7 @@ class ProcessPage(QWidget):
         if not self._ask_confirm(info):
             return
         try:
-            ended = self._service.terminate(info.pid)
+            ended = self._service.terminate(info.pid, create_time=info.create_time)
         except ProtectedProcessError as e:
             self._warn(tr("proc_protected_title"), str(e))
             return

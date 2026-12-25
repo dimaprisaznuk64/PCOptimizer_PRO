@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -595,8 +596,8 @@ class PerfChart(QFrame):
         label = QLabel(title or tr("dash_chart_title"))
         label.setStyleSheet(f"font-size: {T_BODY}px; font-weight: 700; color: {TEXT};")
         label.setWordWrap(True)
+        label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         head.addWidget(label)
-        head.addStretch(1)
         self._title_label = label
 
         legend = QHBoxLayout()

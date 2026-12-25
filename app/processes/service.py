@@ -229,12 +229,33 @@ class ProcessService:
             protected_reason=protection_reason(pid, name, self._own_pid, info.get("exe")),
         )
 
-    def terminate(self, pid: int, force: bool = False) -> bool:
+    def terminate(
+        self, pid: int, force: bool = False, *, create_time: float | None = None
+    ) -> bool:
         reason = protection_reason(pid, "", self._own_pid)
         if reason:
             raise ProtectedProcessError(reason)
         try:
             proc = psutil.Process(pid)
+            actual_create_time = proc.create_time()
+        except psutil.NoSuchProcess as e:
+            raise ProcessNotFound(f"process {pid} no longer exists") from e
+        except psutil.AccessDenied as e:
+            if create_time is not None:
+                raise ProcessServiceError(
+                    f"cannot verify process {pid} identity — refusing to end it"
+                ) from e
+            actual_create_time = None
+        if (
+            create_time is not None
+            and actual_create_time is not None
+            and abs(actual_create_time - create_time) > 1e-3
+        ):
+            raise ProcessNotFound(
+                f"process {pid} was replaced by a different process"
+            )
+        name = ""
+        try:
             name = proc.name()
             exe = proc.exe()
         except psutil.NoSuchProcess as e:

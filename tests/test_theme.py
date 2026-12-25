@@ -218,6 +218,30 @@ def test_secondary_text_uses_readable_ui_font():
         assert "letter-spacing" in block
 
 
+def test_form_controls_share_control_height(qapp):
+    from PySide6.QtWidgets import QComboBox, QLineEdit, QSpinBox
+
+    from app.ui import theme as tract
+
+    old = qapp.styleSheet()
+    try:
+        qapp.setStyleSheet(tract.build_stylesheet())
+        controls = [QLineEdit(), QComboBox(), QSpinBox()]
+        assert [control.sizeHint().height() for control in controls] == [36, 36, 36]
+    finally:
+        qapp.setStyleSheet(old)
+
+
+def test_stylesheet_has_single_global_vertical_scrollbar_rule():
+    import re
+
+    from app.ui import theme as tract
+
+    stylesheet = tract.build_stylesheet()
+    rules = re.findall(r"(?m)^QScrollBar:vertical\s*\{", stylesheet)
+    assert len(rules) == 1
+
+
 def test_all_palettes_have_readable_text_and_status_colors():
     from app.ui import theme as tract
 

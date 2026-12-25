@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from PySide6.QtCore import QDateTime, Qt, QTimer, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -54,9 +53,7 @@ from .theme import (
     SPACING_LG,
     SPACING_MD,
     SPACING_SM,
-    T_CAPTION,
     WARN,
-    set_mono,
 )
 from .theme import DANGER as DANGER
 
@@ -99,18 +96,14 @@ class DashboardPage(QWidget):
         titles = QVBoxLayout()
         titles.setSpacing(2)
         self._user_display = _user_name()
-        hud_row = QHBoxLayout()
-        hud_row.setSpacing(SPACING_SM)
-        hud_row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        hud_tag = QLabel(tr("dash_hud_status"))
-        hud_tag.setObjectName("hudTag")
-        set_mono(hud_tag, size=T_CAPTION, weight=QFont.Weight.DemiBold, spacing_pct=18.0)
-        hud_row.addWidget(hud_tag)
+        titles_row = QHBoxLayout()
+        titles_row.setSpacing(SPACING_SM)
+        titles_row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         self.greeting = QLabel(f"{_greeting()}, {self._user_display}!")
         self.greeting.setObjectName("greeting")
-        hud_row.addWidget(self.greeting)
-        hud_row.addStretch(1)
-        titles.addLayout(hud_row)
+        titles_row.addWidget(self.greeting)
+        titles_row.addStretch(1)
+        titles.addLayout(titles_row)
         self._verdict_key = "dash_verdict_ok"
         self.verdict = QLabel(tr(self._verdict_key))
         self.verdict.setObjectName("pageDesc")

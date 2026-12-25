@@ -581,6 +581,8 @@ class OptimizerService:
         self._write_hags(2 if enabled else 1)
 
     def _write_hags(self, value: int) -> None:
+        if self._reg_get_dword("HKLM", HAGS_KEY, HAGS_VALUE) == (value, None):
+            return
         if self._is_admin():
             self._reg_set_dword("HKLM", HAGS_KEY, HAGS_VALUE, value)
         else:
@@ -612,6 +614,8 @@ class OptimizerService:
             time.sleep(0.5)
 
     def _delete_hags(self) -> None:
+        if self._reg_get_dword("HKLM", HAGS_KEY, HAGS_VALUE) == (None, None):
+            return
         if self._is_admin():
             self._reg_delete_value("HKLM", HAGS_KEY, HAGS_VALUE)
             return

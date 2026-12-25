@@ -138,7 +138,10 @@ def test_perf_chart_legend_follows_selected_tab(qapp) -> None:
 
 
 def test_perf_chart_header_keeps_legend_and_tabs_readable(qapp) -> None:
-    chart = PerfChart(title="Історія ресурсів")
+    from PySide6.QtGui import QFontMetrics
+
+    title = "Історія ресурсів"
+    chart = PerfChart(title=title)
     chart.resize(520, 300)
     chart.show()
     qapp.processEvents()
@@ -147,6 +150,7 @@ def test_perf_chart_header_keeps_legend_and_tabs_readable(qapp) -> None:
     assert pills and tabs
     assert all(p.width() >= p.sizeHint().width() - 2 for p in pills)
     assert all(b.width() >= b.sizeHint().width() - 2 for b in tabs)
+    assert chart._title_label.width() >= QFontMetrics(chart._title_label.font()).horizontalAdvance(title)
     assert ui_components.CardTitleLabel("ОСТАННІ ЗАПУСКИ").wordWrap()
 
 

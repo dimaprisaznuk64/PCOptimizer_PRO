@@ -50,6 +50,7 @@ from .theme import (
     TEXT,
     TEXT_DIM,
     WARN,
+    card_shadow,
     ls,
 )
 
@@ -144,6 +145,7 @@ class RecommendationsWidget(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        card_shadow(self)
         self.setStyleSheet(
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
@@ -208,6 +210,7 @@ class HealthWidget(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        card_shadow(self)
         self.setStyleSheet(
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
@@ -249,11 +252,9 @@ class HealthWidget(QFrame):
         layout.addStretch(1)
 
         self.button = QPushButton(tr("dash_health_btn"))
+        self.button.setProperty("primary", True)
+        self.button.setProperty("compact", True)
         self.button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.button.setStyleSheet(
-            f"background: {ACCENT}; "
-            f"color: #FFFFFF; font-weight: 600; font-size: {T_BODY}px; border: 1px solid {ACCENT}; border-radius: {RADIUS_MD}px; padding: 7px 12px;"
-        )
         self.button.clicked.connect(self.full_check_clicked.emit)
         layout.addWidget(self.button)
         ActivityLog.instance().changed.connect(self._refresh_state)
@@ -289,6 +290,7 @@ class QuickActionsWidget(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        card_shadow(self)
         self.setStyleSheet(
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
@@ -348,6 +350,7 @@ class GamingBannerWidget(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        card_shadow(self)
         self.setStyleSheet(
             f"QFrame#card {{ background: {PANEL}; "
             f"border: 1px solid {BORDER}; border-radius: {RADIUS_LG}px; }}"
@@ -418,6 +421,7 @@ class RecentActionsWidget(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        card_shadow(self)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         self.setMinimumHeight(220)
         self.setStyleSheet(
@@ -502,6 +506,7 @@ class ProcessLoadWidget(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        card_shadow(self)
         self.setStyleSheet(
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
@@ -594,6 +599,7 @@ class NetworkWidget(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        card_shadow(self)
         self.setStyleSheet(
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
@@ -679,6 +685,7 @@ class NotificationsWidget(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        card_shadow(self)
         self.setStyleSheet(
             f"QFrame#card {{ background: {PANEL}; border: 1px solid {BORDER}; "
             f"border-radius: {RADIUS_LG}px; }} QFrame#card:hover {{ border-color: {BORDER_HI}; }}"
