@@ -1,13 +1,13 @@
 # Development Plan
 
 ## Status
-- Latest release: **v2.5.2** (tag `v2.5.2`, 2026-12-24, commit `f5757b7`, `main` pushed; GitHub Release with installer + portable zip published by CI). v2.5.1 (`af563a4`) shipped Cleaner whitelist pruning; v2.5.2 made sidebar/topbar status and dashboard verdict reflect Health Score.
-- Unreleased batch (committed on `main`): Optimizer idempotent HAGS writes (no spurious UAC), Process terminate verifies PID `create_time`, Startup folder undo refuses to overwrite existing file, dashboard/theme/PerfChart UI polish. See `CHANGELOG.md` `[Unreleased]`.
-- Code health (local, 2026-12-25, post-batch): `pytest` **1175 passed / 2 skipped** (305.51s); `ruff check .` clean; `mypy app` clean (134 files); `compileall`/`git diff --check` clean.
-- Release/build: PyInstaller onedir + Inno Setup installer; GitHub Release published by CI on `v*` tags with SHA-256 digests; local `app_run` at 2.5.2.0.
+- Latest release: **v2.5.3** (tag `v2.5.3`, 2026-12-25, commit `92aca97`, `main` pushed; GitHub Release published by CI with installer + portable zip). v2.5.3 shipped Optimizer idempotent HAGS writes (no spurious UAC), Process terminate verifies PID `create_time`, Startup folder undo refuses to overwrite existing file, dashboard/theme/PerfChart UI polish. See `CHANGELOG.md` `[2.5.3]`.
+- CI: Release workflow run `51769310356` success; CI run `51769305812` success. Release assets: installer 43,513,144 B sha256 `778efca1484007fe0bd741d0b15ff621d359216bb507684c2962e599d3bd3074`; portable 62,437,701 B sha256 `40a82ecec63b673af8bca6af535dc2133694854ae8f46aa708284dc9a58b433a`.
+- Code health (local, 2026-12-25, post-release): `pytest` **1175 passed / 2 skipped** (284.15s); `ruff check .` clean; `mypy app` clean (134 files); `compileall`/`git diff --check` clean.
+- Release/build: PyInstaller onedir + Inno Setup installer; GitHub Release published by CI on `v*` tags with SHA-256 digests; local `app_run` at **2.5.3.0**; local artifacts: exe 2.5.3.0 (5,871,325 B), portable 54,422,080 B, installer 40,009,705 B, src zip 9,377,010 B.
 
-## Next (post-v2.5.2 backlog, updated 2026-12-25)
-- [ ] Cut **v2.5.3** release (bump, screenshots, CI/local build) or continue with new improvements; no open release blockers.
+## Next (post-v2.5.3 backlog, updated 2026-12-25)
+- [ ] Pick next improvements or start the next release; no open release blockers.
 
 ### Done (this audit session, 2026-12-19)
 - [x] Local verification on Windows/Python 3.13.17: `compileall` OK, `ruff` clean, `mypy` Success (129 files), `pytest` **1115 passed / 2 skipped** (exit 0, 189.01 s; +1 NVML regression test).
