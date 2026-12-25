@@ -3,7 +3,7 @@
 Усі помітні зміни проєкту. Формат — [Keep a Changelog](https://keepachangelog.com/uk/1.1.0/),
 версіонування — [Semantic Versioning](https://semver.org/lang/uk/).
 
-## [Unreleased]
+## [2.5.3] — 2026-12-25
 
 ### Виправлено
 - Optimizer: запис/видалення HAGS пропускаються, якщо значення реєстру вже
