@@ -8,8 +8,14 @@
 - Release/build: PyInstaller onedir + Inno Setup installer; GitHub Release published by CI on `v*` tags with SHA-256 digests; local `app_run` upgraded silently to **2.5.5.0** (installer exit 0, desktop shortcut → `app_run`), frozen + installed exe smoke OK (`starting PCOptimizer PRO 2.5.5`). Local artifacts: exe 2.5.5.0 (5,872,912 B), portable 54,422,042 B, installer 40,010,884 B, src zip 9,071,163 B; stale 2.5.4 artifacts removed from `dist/`.
 - Issues #1 and #2 closed as fixed in v2.5.4.
 
+### Post-release audit v2.5.5 (2026-12-28, PASS — no code changes)
+- [x] Release/assets: `v2.5.5` published 2026-12-28T18:24:12Z; downloaded both CI assets to `%TEMP%\pcopt_audit_v255\` and verified exact size + SHA-256 (`4944fcd7…` installer, `2083c11b…` portable); portable zip 271 entries, `testzip` clean; installer `ProductVersion 2.5.5`, extracted portable exe `2.5.5.0`. (Audit script `PE=False` was a literal-escape false negative, not a defect.)
+- [x] Tag/main/version: `HEAD`=`origin/main`=`3b87028`, tag `v2.5.5`=`afb5bbc` annotated `Release v2.5.5`, `git merge-base --is-ancestor v2.5.5 HEAD` yes; `app.__version__`, `assets/version_info.txt` (`2,5,5,0`), `installer/PCOptimizer_PRO.iss`, EN/UA `sidebar_user_sub`, README, landing, CHANGELOG, PLAN all `2.5.5`. CI runs `52356430456` / `52356424426` success.
+- [x] Docs: 24 `docs/screenshots/v2.5.5_*.png`, all referenced files exist (`README` 18 refs, `landing` 4 refs, 0 missing); no stale `2.5.4`/`2.5.3` in README/landing (historical mentions in PLAN/CHANGELOG intentional).
+- [x] Upgrade: downloaded CI installer clean install + re-run over preserved `data\sentinel.txt` → exit 0 both, version `2.5.5.0`, `data_preserved=True`; installed `app_run` 2.5.5.0, uninstall key `{7B4E2A1C-…}_is1` `PCOptimizer PRO 2.5.5`, desktop shortcut → `app_run`, data intact. Launched installed GUI PID `18216` (`Responding=True`). Standalone portable smoke hit expected single-instance exit (`another instance is already running`, `_SERVER_NAME = PCOptimizer_PRO_single_instance_v1` held by PID `18216`), not a release defect.
+
 ## Next
-- New user direction or next roadmap item; no active release work.
+- v2.5.5 is the stable checkpoint; no active release work or code changes. New user direction or roadmap v2.6.0 only on request.
 
 ### Done (this audit session, 2026-12-19)
 - [x] Local verification on Windows/Python 3.13.17: `compileall` OK, `ruff` clean, `mypy` Success (129 files), `pytest` **1115 passed / 2 skipped** (exit 0, 189.01 s; +1 NVML regression test).
