@@ -1,20 +1,15 @@
 # Development Plan
 
 ## Status
-- In progress: **v2.5.5** (bump and `CHANGELOG.md` `[2.5.5] — 2026-12-28` applied in the working tree; not committed, tagged, built or released yet). Ships the `2b6a3d7` reliability/security WIP (cleaner hardlink dedupe, uuid quarantine + `.unavailable` traversal guard, overlay save-failure guard, HWiNFO mapped-region bounds, `Task.cancelled` + MainWindow slot cleanup, CSV formula neutralization) with 8 regression tests; full-suite baseline `1190 passed / 2 skipped`.
-- Latest published release: **v2.5.4** (tag `v2.5.4`, 2026-12-25, commit `fcf98a8`, `main` pushed; GitHub Release published by CI with installer + portable zip). v2.5.4 shipped Optimizer custom power-plan names from `powercfg /getactivescheme` (#1), Apply buttons enabled immediately after first load (#2), and theme-driven sidebar warn/danger status color. See `CHANGELOG.md` `[2.5.4]`.
-- CI: Release workflow run `51780724642` success; CI run `51780720741` success. Release assets: installer 43,499,963 B sha256 `31ffbbab4f8a2316319244b497b82e01e6e59cffe396d7f9da1c53e80835d48e`; portable 62,438,297 B sha256 `c4e8ba153b74ca22eb29d9d71119fe92367f77b527abd7d52cc2ae9c96b9cf20`.
-- Code health (local, 2026-12-28, post-v2.5.4 WIP): `pytest` **1190 passed / 2 skipped** (242.89s); `ruff check .` clean; `mypy app` clean (134 files); `compileall`/`git diff --check` clean.
-- Release/build: PyInstaller onedir + Inno Setup installer; GitHub Release published by CI on `v*` tags with SHA-256 digests; local `app_run` at **2.5.4.0**; local artifacts: exe 2.5.4.0 (5,871,741 B), portable 54,422,040 B, installer 40,019,142 B, src zip 9,517,644 B.
+- Released: **v2.5.5** (commit `afb5bbc`, tag `v2.5.5`, 2026-12-28; `main` and tag pushed). Ships the `2b6a3d7` reliability/security hardening (cleaner hardlink dedupe, uuid quarantine + `.unavailable` traversal guard, overlay save-failure guard, HWiNFO mapped-region bounds, `Task.cancelled` + MainWindow slot cleanup, CSV formula neutralization) with 8 regression tests; full-suite `1190 passed / 2 skipped`. See `CHANGELOG.md` `[2.5.5]`.
+- Previous release: **v2.5.4** (tag `v2.5.4`, 2026-12-25, commit `fcf98a8`). Shipped Optimizer custom power-plan names from `powercfg /getactivescheme` (#1), Apply buttons enabled immediately after first load (#2), and theme-driven sidebar warn/danger status color.
+- CI: Release workflow run `52356430456` success; CI run `52356424426` success. Release v2.5.5 assets: installer 43,508,690 B sha256 `4944fcd702028462cef7eee6a51dd8132f353857ce86f28d1f269579e95ce700`; portable 62,439,105 B sha256 `2083c11b55d7f0dd8083cf7bb68487b45b34705c629e620a462671263835bf7b`.
+- Code health (local on v2.5.5): `pytest` **1190 passed / 2 skipped** (288.45s); `ruff check .` clean; `mypy app` clean (134 files); `compileall`/`git diff --check` clean.
+- Release/build: PyInstaller onedir + Inno Setup installer; GitHub Release published by CI on `v*` tags with SHA-256 digests; local `app_run` upgraded silently to **2.5.5.0** (installer exit 0, desktop shortcut → `app_run`), frozen + installed exe smoke OK (`starting PCOptimizer PRO 2.5.5`). Local artifacts: exe 2.5.5.0 (5,872,912 B), portable 54,422,042 B, installer 40,010,884 B, src zip 9,071,163 B; stale 2.5.4 artifacts removed from `dist/`.
 - Issues #1 and #2 closed as fixed in v2.5.4.
 
-## Next (v2.5.5 release checklist, 2026-12-28)
-- [x] Verify `2b6a3d7` commit and version consistency (`app/__init__.py`, `assets/version_info.txt` all four fields, `.iss`, EN/UA `sidebar_user_sub` → 2.5.5).
-- [x] Write `CHANGELOG.md` `[2.5.5] — 2026-12-28`.
-- [x] Update documentation for v2.5.5 (`README.md`, `PLAN.md`, `docs/landing.html`) without global replace of historical mentions.
-- [ ] Regenerate 24 offscreen screenshots `docs/screenshots/v2.5.5_*` (23 pages + overlay) and remove stale v2.5.4 set.
-- [ ] Full verification: `pytest`, `ruff check .`, `mypy app`, `compileall`, `git diff --check`.
-- [ ] Commit + build (exe, portable, installer), verify SHA-256/launch, CI, tag `v2.5.5` and publish GitHub Release only after final check.
+## Next
+- New user direction or next roadmap item; no active release work.
 
 ### Done (this audit session, 2026-12-19)
 - [x] Local verification on Windows/Python 3.13.17: `compileall` OK, `ruff` clean, `mypy` Success (129 files), `pytest` **1115 passed / 2 skipped** (exit 0, 189.01 s; +1 NVML regression test).
