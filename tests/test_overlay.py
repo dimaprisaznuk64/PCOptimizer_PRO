@@ -272,3 +272,16 @@ def test_overlay_keep_topmost_reasserts_both_windows(qapp, tmp_path, monkeypatch
         assert service.widget._handle in calls
     finally:
         service.close()
+
+
+def test_overlay_moved_survives_settings_save_failure(qapp, tmp_path, monkeypatch) -> None:
+    service, _hotkey = _service(qapp, tmp_path)
+
+    def broken_save() -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(service._settings, "save", broken_save)
+    try:
+        service._on_overlay_moved(12, 34)
+    finally:
+        service.close()

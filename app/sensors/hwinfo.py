@@ -41,6 +41,18 @@ def _cstr(data: bytes, offset: int, size: int) -> str:
     return raw.decode("utf-8", "replace").strip()
 
 
+def _mapped_size(values: tuple[int, ...], region_size: int) -> int:
+    """Bound a header-declared read by the actual size of the mapped view."""
+    if region_size <= 0 or region_size > _MAX_BYTES or values[0] != _SIGNATURE:
+        return 0
+    sensor_end = values[4] + values[5] * values[6]
+    reading_end = values[7] + values[8] * values[9]
+    size = max(_HEADER.size, sensor_end, reading_end)
+    if size <= 0 or size > min(region_size, _MAX_BYTES):
+        return 0
+    return size
+
+
 def parse_hwinfo_bytes(data: bytes) -> dict[str, tuple[float, str]]:
     if len(data) < _HEADER.size:
         raise ValueError("HWiNFO shared memory is too small")
@@ -169,6 +181,9 @@ class HwinfoReader:
             ctypes.c_size_t,
         ]
         map_view.restype = ctypes.c_void_p
+        query = kernel32.VirtualQuery
+        query.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
+        query.restype = ctypes.c_size_t
         unmap = kernel32.UnmapViewOfFile
         unmap.argtypes = [ctypes.c_void_p]
         unmap.restype = ctypes.c_bool
@@ -183,6 +198,14 @@ class HwinfoReader:
         if not address:
             close(handle)
             return None
+        info = (ctypes.c_byte * 64)()
+        if query(address, info, len(info)) < ctypes.sizeof(ctypes.c_size_t) * 3:
+            unmap(address)
+            close(handle)
+            return None
+        region_size = ctypes.c_size_t.from_buffer(
+            info, 24 if ctypes.sizeof(ctypes.c_void_p) == 8 else 12
+        ).value
         mutex = None
         locked = False
         if hasattr(kernel32, "OpenMutexW"):
@@ -198,12 +221,12 @@ class HwinfoReader:
             mutex = open_mutex(_SYNCHRONIZE, False, _MUTEX_NAME)
             locked = bool(mutex and wait(mutex, _WAIT_TIMEOUT_MS) == 0)
         try:
+            if region_size < _HEADER.size:
+                return None
             header = ctypes.string_at(address, _HEADER.size)
             values = _HEADER.unpack_from(header, 0)
-            sensor_end = values[4] + values[5] * values[6]
-            reading_end = values[7] + values[8] * values[9]
-            size = max(_HEADER.size, sensor_end, reading_end)
-            if size <= 0 or size > _MAX_BYTES:
+            size = _mapped_size(values, region_size)
+            if size <= 0:
                 return None
             return ctypes.string_at(address, size)
         finally:

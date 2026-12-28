@@ -416,11 +416,12 @@ class CleanerService:
         total_bytes = 0
         errors: list[str] = []
         largest: list[tuple[int, str, float]] = []
+        seen_hardlinks: set[tuple[int, int]] = set()
 
         def consider(path: str, st: os.stat_result) -> None:
             nonlocal total_files, total_bytes
             total_files += 1
-            total_bytes += st.st_size
+            total_bytes += _counted_size(st, seen_hardlinks)
             item = (st.st_size, path, st.st_mtime)
             if len(largest) < _DETAIL_LIMIT:
                 heapq.heappush(largest, item)

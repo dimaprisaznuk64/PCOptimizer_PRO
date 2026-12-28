@@ -114,3 +114,20 @@ def test_hwinfo_disk_temperature_is_not_labelled_as_system() -> None:
     result = parse_hwinfo_bytes(bytes(data))
     assert result["disk"][0] == 59.0
     assert "system" not in result
+
+
+def test_mapped_size_bounds_read_by_mapped_region() -> None:
+    from app.sensors.hwinfo import _HEADER, _MAX_BYTES, _mapped_size
+
+    values = _HEADER.unpack_from(_payload(), 0)
+    payload_len = len(_payload())
+    assert _mapped_size(values, payload_len) == payload_len
+    assert _mapped_size(values, payload_len - 1) == 0
+    assert _mapped_size(values, 0) == 0
+    assert _mapped_size(values, _MAX_BYTES + 1) == 0
+    bad = list(values)
+    bad[0] = 0
+    assert _mapped_size(tuple(bad), payload_len) == 0
+    bad = list(values)
+    bad[7] = 0xFFFFFFFF
+    assert _mapped_size(tuple(bad), _MAX_BYTES) == 0

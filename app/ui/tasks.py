@@ -52,6 +52,7 @@ def stop_all(timeout_ms: int = 5000) -> bool:
 class Task(QThread):
     done = Signal(object)
     failed = Signal(str)
+    cancelled = Signal()
 
     def __init__(
         self,
@@ -82,13 +83,18 @@ class Task(QThread):
         super().start(priority)
 
     def run(self) -> None:
+        cancelled = False
+
         def execute() -> object:
+            nonlocal cancelled
             if self._is_cancelled():
+                cancelled = True
                 return None
             try:
                 return self._fn()
             except Exception as e:
                 if self._is_cancelled():
+                    cancelled = True
                     return None
                 log.warning("task %s failed: %s", getattr(self._fn, "__name__", self._fn), e)
                 self.failed.emit(str(e) or type(e).__name__)
@@ -103,6 +109,7 @@ class Task(QThread):
                 result = execute()
         except _TaskFailed:
             return
-        if self._is_cancelled():
+        if cancelled or self._is_cancelled():
+            self.cancelled.emit()
             return
         self.done.emit(result)

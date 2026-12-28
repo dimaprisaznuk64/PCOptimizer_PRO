@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from app.changes import ChangeEntry, ChangeJournal
 from app.i18n import tr
 from app.recovery import RecoveryReport, RecoveryService
-from app.reports.service import ReportError, format_for_path, timestamp_name, write_report
+from app.reports.service import ReportError, csv_cell, format_for_path, timestamp_name, write_report
 from app.settings import data_root
 
 from .activity import ActivityLog, Entry
@@ -109,7 +109,9 @@ def operations_to_csv(
     writer = csv.writer(buffer)
     writer.writerow(header or _EXPORT_COLUMNS)
     for record in operations_records(entries):
-        writer.writerow([record[key] for key in ("time", "level", "operation", "details", "source")])
+        writer.writerow(
+            [csv_cell(record[key]) for key in ("time", "level", "operation", "details", "source")]
+        )
     return buffer.getvalue()
 
 

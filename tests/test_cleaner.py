@@ -241,6 +241,22 @@ def test_clean_counts_hardlinked_file_once(tmp_path) -> None:
     assert list(root.iterdir()) == []
 
 
+@pytest.mark.skipif(not hasattr(os, "link"), reason="hardlinks unsupported")
+def test_scan_counts_hardlinked_file_once(tmp_path) -> None:
+    root = tmp_path / "cache"
+    root.mkdir()
+    original = root / "a.bin"
+    original.write_bytes(b"z" * 4096)
+    try:
+        os.link(original, root / "b.bin")
+    except OSError:
+        pytest.skip("hardlinks not supported on this filesystem")
+    target = CleanTarget("links", "Links", "System", paths=(str(root),))
+    result = CleanerService([target]).scan(target)
+    assert result.files == 2
+    assert result.bytes == 4096
+
+
 def test_default_targets_have_unique_ids_and_recycle_bin() -> None:
     targets = default_targets()
     ids = [t.id for t in targets]

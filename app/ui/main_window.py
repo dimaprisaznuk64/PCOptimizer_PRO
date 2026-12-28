@@ -772,6 +772,7 @@ class MainWindow(QMainWindow):
         self._auto_gaming_task = task
         task.done.connect(self._on_auto_gaming_done)
         task.failed.connect(self._on_auto_gaming_failed)
+        task.cancelled.connect(self._on_auto_gaming_cancelled)
         task.start()
 
     def _on_auto_gaming_done(self, result) -> None:
@@ -820,6 +821,10 @@ class MainWindow(QMainWindow):
         self._auto_gaming_task = None
         self._auto_gaming_applied = False
         _log.warning("auto gaming mode failed: %s", message)
+
+    def _on_auto_gaming_cancelled(self) -> None:
+        self._auto_gaming_task = None
+        _log.debug("auto gaming mode task cancelled")
 
     def _refresh_gaming_page(self) -> None:
         page = self.page("gaming")
@@ -982,10 +987,14 @@ class MainWindow(QMainWindow):
         task = Task(UpdateService().check, parent=self)
         task.done.connect(self._on_update_result)
         task.failed.connect(self._on_update_check_failed)
+        task.cancelled.connect(self._on_update_check_cancelled)
         self._update_task = task
         task.start()
 
     def _on_update_check_failed(self, _message: str) -> None:
+        self._update_task = None
+
+    def _on_update_check_cancelled(self) -> None:
         self._update_task = None
 
     def _on_update_result(self, info) -> None:

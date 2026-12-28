@@ -138,3 +138,19 @@ def test_task_can_opt_into_com(monkeypatch) -> None:
     assert task.wait(2000)
     assert calls == [1]
     stop_all(timeout_ms=50)
+
+
+def test_task_emits_cancelled_when_cancelled_before_start(qapp) -> None:
+    done: list[object] = []
+    cancelled: list[bool] = []
+    task = Task(fn=lambda: 1, parent=None)
+    task.done.connect(done.append)
+    task.cancelled.connect(lambda: cancelled.append(True))
+    task.requestInterruption()
+    task.start()
+    assert task.wait(2000)
+    qapp.processEvents()
+
+    assert done == []
+    assert cancelled == [True]
+    stop_all(timeout_ms=50)

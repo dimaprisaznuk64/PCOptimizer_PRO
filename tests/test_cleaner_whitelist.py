@@ -123,3 +123,28 @@ def test_invalid_format_is_reported_and_recoverable(tmp_path) -> None:
     assert whitelist.add("keep.bin") is True
     assert whitelist.load_error is None
     assert CleanerWhitelist(store).patterns == whitelist.patterns
+
+
+def test_quarantine_names_are_unique_within_same_second(tmp_path) -> None:
+    store = tmp_path / "whitelist.json"
+    first = CleanerWhitelist(store)
+    store.write_text("{not-json", encoding="utf-8")
+    quarantined = first._quarantine()
+    assert quarantined
+
+    second = CleanerWhitelist(store)
+    store.write_text("{not-json", encoding="utf-8")
+    quarantined2 = second._quarantine()
+    assert quarantined2 and quarantined2 != quarantined
+
+
+def test_unavailable_marker_rejects_traversal_in_quarantined_name(tmp_path) -> None:
+    store = tmp_path / "whitelist.json"
+    marker = tmp_path / "whitelist.json.unavailable"
+    marker.write_text(
+        json.dumps({"quarantined": "../../outside.json"}),
+        encoding="utf-8",
+    )
+    whitelist = CleanerWhitelist(store)
+    assert whitelist.load_error and "corrupt" in whitelist.load_error
+    assert "outside.json" not in whitelist.load_error

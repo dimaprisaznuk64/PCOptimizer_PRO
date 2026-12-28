@@ -543,3 +543,30 @@ def test_auto_gaming_reverts_if_game_closed_during_activation(qapp) -> None:
     window._on_auto_gaming_done(SimpleNamespace(errors=()))
     assert _wait_task(qapp, lambda: gaming.deactivate_calls == 1)
     assert _wait_task(qapp, lambda: window._auto_gaming_task is None)
+
+
+def test_cancelled_background_tasks_release_their_slots(qapp) -> None:
+    from app.ui.main_window import MainWindow
+    from app.ui.tasks import Task
+
+    window = MainWindow(settings=_quiet_settings(auto_gaming_mode=True), gaming=_FakeGaming(False))
+    auto_task = Task(fn=lambda: 1, parent=window)
+    update_task = Task(fn=lambda: 1, parent=window)
+    auto_task.cancelled.connect(window._on_auto_gaming_cancelled)
+    update_task.cancelled.connect(window._on_update_check_cancelled)
+    window._auto_gaming_task = auto_task
+    window._update_task = update_task
+    try:
+        auto_task.requestInterruption()
+        update_task.requestInterruption()
+        auto_task.start()
+        update_task.start()
+        assert auto_task.wait(2000)
+        assert update_task.wait(2000)
+        assert _wait_task(
+            qapp,
+            lambda: window._auto_gaming_task is None and window._update_task is None,
+            3.0,
+        )
+    finally:
+        window.close()

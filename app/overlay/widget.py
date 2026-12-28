@@ -456,8 +456,11 @@ class OverlayService(QObject):
         return self._enabled
 
     def _on_overlay_moved(self, x: int, y: int) -> None:
-        self._settings.set("overlay_position", f"{x},{y}")
-        self._settings.save()
+        try:
+            self._settings.set("overlay_position", f"{x},{y}")
+            self._settings.save()
+        except (OSError, ValueError) as exc:
+            _log.warning("could not save overlay position: %s", exc)
 
     def refresh_source(self) -> None:
         from app.gaming import default_frame_provider

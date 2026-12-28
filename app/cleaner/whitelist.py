@@ -4,6 +4,7 @@ import fnmatch
 import json
 import os
 import time
+import uuid
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -88,7 +89,7 @@ class CleanerWhitelist:
 
     def _quarantine(self) -> str | None:
         stamp = time.strftime("%Y%m%d_%H%M%S")
-        target = self.store.with_name(f"{self.store.name}.corrupt-{stamp}")
+        target = self.store.with_name(f"{self.store.name}.corrupt-{stamp}-{uuid.uuid4().hex[:8]}")
         try:
             self._unavailable_marker.write_text(
                 json.dumps({"quarantined": target.name}), encoding="utf-8"
@@ -118,7 +119,14 @@ class CleanerWhitelist:
             data = None
         if isinstance(data, dict):
             name = data.get("quarantined")
-            if isinstance(name, str) and name:
+            if (
+                isinstance(name, str)
+                and name
+                and name not in (".", "..")
+                and "/" not in name
+                and "\\" not in name
+                and Path(name).name == name
+            ):
                 quarantined = f" moved to {self.store.with_name(name)}"
         self._load_error = (
             f"whitelist file is corrupt: previous list was quarantined{quarantined}; "

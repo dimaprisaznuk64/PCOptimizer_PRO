@@ -62,6 +62,17 @@ def test_export_helpers_include_localized_details(tmp_path: Path) -> None:
     assert data[0]["time"][:4].isdigit()
 
 
+def test_operations_to_csv_neutralises_formulas() -> None:
+    import csv
+    import io
+
+    entry = Entry(time.time(), "ok", "=CMD()", "+SUM(A1)", "cleaner")
+    text = operations_to_csv([entry])
+    row = list(csv.reader(io.StringIO(text)))[1]
+    assert row[2] == "'=CMD()"
+    assert row[3] == "'+SUM(A1)"
+
+
 def test_entry_source_survives_restart() -> None:
     log = ActivityLog.instance()
     log.clear()
