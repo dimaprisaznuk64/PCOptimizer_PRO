@@ -132,6 +132,7 @@ class MainWindow(QMainWindow):
         self.sampler: SensorSampler | None = None
         self.tray: AppTray | None = None
         self._update_task: Task | None = None
+        self._cleaner_auto_task: Task | None = None
         self.settings = settings or SettingsService()
         self._monitor_profile = profile_for(self.settings.get("monitor_profile"))
         from . import theme as th
@@ -979,6 +980,146 @@ class MainWindow(QMainWindow):
             return
         QTimer.singleShot(delay_ms, self._auto_update_check)
 
+    def schedule_cleaner_check(self, delay_ms: int = 8000) -> None:
+        from PySide6.QtCore import QTimer
+
+        QTimer.singleShot(max(0, int(delay_ms)), self._run_cleaner_schedule)
+
+    def _record_cleaner_action(
+        self, title: str, detail: str, *, level: str = "ok", source: str = "cleaner"
+    ) -> None:
+        from .activity import record
+        record(title, detail, level=level, source=source)
+
+    def _run_cleaner_schedule(self) -> None:
+        if getattr(self, "_cleaner_auto_task", None) is not None:
+            return
+        try:
+            from app.cleaner.schedule import CleanerScheduler
+            scheduler = CleanerScheduler()
+            schedule = scheduler.load()
+        except Exception:
+            _log.debug("cleaner schedule check failed", exc_info=True)
+            return
+        if not scheduler.reminder_due(schedule):
+            return
+        auto = bool(self.settings.get("clean_auto_enabled"))
+        cleaner = self.page("cleaner")
+        if cleaner is not None and getattr(cleaner, "_task", None) is not None:
+            return
+        if not auto:
+            try:
+                scheduler.mark_reminded()
+            except OSError:
+                _log.debug("failed to persist cleaner reminder state", exc_info=True)
+            cadence = tr(f"clean_schedule_{schedule.cadence}") if schedule.cadence in ("daily", "weekly", "monthly") else schedule.cadence
+            msg = tr("clean_schedule_due", cadence=cadence)
+            self._record_cleaner_action(tr("clean_schedule_title"), msg, level="warn", source="cleaner")
+            if self.tray is not None:
+                self.tray.show_message(tr("clean_schedule_title"), msg)
+            if cleaner is not None and hasattr(cleaner, "_schedule_due"):
+                cleaner._schedule_due = True
+            return
+        try:
+            from app.cleaner.service import CleanerService
+            service = CleanerService()
+            targets = [t for tid in schedule.target_ids if (t := service.get(tid)) is not None]
+        except Exception:
+            _log.debug("cleaner auto-run setup failed", exc_info=True)
+            return
+        targets = [t for t in targets if getattr(t, "kind", "") != "preview"]
+        if not targets:
+            try:
+                scheduler.mark_run()
+            except OSError:
+                pass
+            return
+
+        def _run() -> tuple[list[object], str | None, str | None]:
+            svc = CleanerService()
+            if svc.whitelist.load_error:
+                return ([], None, "blocked")
+            try:
+                scans = {t.id: svc.scan(t) for t in targets}
+            except Exception as exc:
+                return ([], str(exc), None)
+            actionable = [t for t in targets if (scans.get(t.id) and scans[t.id].bytes > 0)]
+            if not actionable:
+                return ([], None, "nothing")
+            outcomes: list[object] = []
+            try:
+                for t in actionable:
+                    scan = scans[t.id]
+                    outcomes.append(svc.clean(t, known_bytes=scan.bytes, known_files=scan.files))
+            except Exception as exc:
+                return ([], str(exc), None)
+            return (outcomes, None, None)
+
+        def _done(result: object) -> None:
+            self._cleaner_auto_task = None
+            if not isinstance(result, tuple) or len(result) != 3:
+                return
+            outcomes, err, state = result
+            if err:
+                self._record_cleaner_action(tr("clean_auto_failed"), str(err), level="error", source="cleaner")
+                if self.tray is not None:
+                    self.tray.show_message(tr("clean_auto_failed"), str(err))
+                return
+            if state == "blocked":
+                self._record_cleaner_action(tr("clean_schedule_title"), tr("clean_auto_blocked"), level="warn", source="cleaner")
+                if self.tray is not None:
+                    self.tray.show_message(tr("clean_schedule_title"), tr("clean_auto_blocked"))
+                try:
+                    CleanerScheduler().mark_reminded()
+                except OSError:
+                    pass
+                return
+            if state == "nothing":
+                try:
+                    CleanerScheduler().mark_run()
+                except OSError:
+                    pass
+                self._record_cleaner_action(tr("clean_auto_ran"), tr("clean_auto_nothing"), level="ok", source="cleaner")
+                return
+            from app.ui.format import size as fmt_size
+            freed = sum(getattr(o, "freed_bytes", 0) for o in outcomes)
+            errors = [getattr(o, "error", None) for o in outcomes if getattr(o, "error", None)]
+            deleted = sum(getattr(o, "files_deleted", 0) for o in outcomes)
+            if freed > 0 or deleted > 0:
+                try:
+                    CleanerScheduler().mark_run()
+                except OSError:
+                    pass
+            msg = tr("clean_auto_ran_msg", size=fmt_size(freed), targets=len(outcomes))
+            level = "warn" if errors else "ok"
+            self._record_cleaner_action(tr("clean_auto_ran"), msg, level=level, source="cleaner")
+            if self.tray is not None:
+                self.tray.show_message(tr("clean_auto_ran"), msg)
+            cleaner_page = self.page("cleaner")
+            if cleaner_page is not None:
+                try:
+                    cleaner_page._schedule_due = False
+                    if hasattr(cleaner_page, "status_label"):
+                        cleaner_page.status_label.setText(msg)
+                except Exception:
+                    pass
+
+        def _on_fail(message: str) -> None:
+            self._cleaner_auto_task = None
+            self._record_cleaner_action(tr("clean_auto_failed"), message, level="error", source="cleaner")
+            if self.tray is not None:
+                self.tray.show_message(tr("clean_auto_failed"), message)
+
+        def _on_cancel() -> None:
+            self._cleaner_auto_task = None
+
+        task = Task(_run, parent=self)
+        self._cleaner_auto_task = task
+        task.done.connect(_done)
+        task.failed.connect(_on_fail)
+        task.cancelled.connect(_on_cancel)
+        task.start()
+
     def _auto_update_check(self) -> None:
         from app.update import UpdateService
 
@@ -1160,6 +1301,7 @@ def run(argv: list[str] | None = None) -> int:
         window.open_first_run()
     window.schedule_health_scan()
     window.schedule_update_check()
+    window.schedule_cleaner_check()
     window.apply_quiet_games(bool(settings.get("alerts_quiet_during_games")))
     window.apply_auto_gaming(bool(settings.get("auto_gaming_mode")))
     window.reconcile_auto_gaming()

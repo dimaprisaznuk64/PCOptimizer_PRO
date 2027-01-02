@@ -37,6 +37,53 @@ a = Analysis(
     optimize=1,
 )
 
+_QT_UNUSED_DLLS = {
+    "PySide6\\opengl32sw.dll",
+    "PySide6\\Qt6VirtualKeyboard.dll",
+    "PySide6\\Qt6Quick.dll",
+    "PySide6\\Qt6Qml.dll",
+    "PySide6\\Qt6QmlModels.dll",
+    "PySide6\\Qt6QmlMeta.dll",
+    "PySide6\\Qt6QmlWorkerScript.dll",
+    "PySide6\\Qt6OpenGL.dll",
+    "PySide6\\Qt6Svg.dll",
+}
+_QT_KEEP_PLUGINS = {
+    "PySide6\\plugins\\platforms\\qwindows.dll",
+    "PySide6\\plugins\\platforms\\qoffscreen.dll",
+    "PySide6\\plugins\\platforms\\qminimal.dll",
+    "PySide6\\plugins\\styles\\qmodernwindowsstyle.dll",
+    "PySide6\\plugins\\imageformats\\qjpeg.dll",
+    "PySide6\\plugins\\imageformats\\qico.dll",
+    "PySide6\\plugins\\tls\\qschannelbackend.dll",
+    "PySide6\\plugins\\tls\\qopensslbackend.dll",
+    "PySide6\\plugins\\tls\\qcertonlybackend.dll",
+    "PySide6\\plugins\\networkinformation\\qnetworklistmanager.dll",
+}
+_QT_KEEP_TRANSLATIONS = {
+    "PySide6\\translations\\qtbase_en.qm",
+    "PySide6\\translations\\qtbase_uk.qm",
+}
+
+
+def _prune_unused_qt():
+    a.binaries = [
+        item for item in a.binaries
+        if item[0].replace("/", "\\") not in _QT_UNUSED_DLLS
+        and (
+            not item[0].replace("/", "\\").startswith("PySide6\\plugins\\")
+            or item[0].replace("/", "\\") in _QT_KEEP_PLUGINS
+        )
+    ]
+    a.datas = [
+        item for item in a.datas
+        if not item[0].replace("/", "\\").startswith("PySide6\\translations\\")
+        or item[0].replace("/", "\\") in _QT_KEEP_TRANSLATIONS
+    ]
+
+
+_prune_unused_qt()
+
 pyz = PYZ(a.pure)
 
 exe = EXE(

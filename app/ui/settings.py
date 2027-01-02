@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
@@ -24,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from app import __version__
+from app.backup import BackupService, ExportResult, RestoreResult
 from app.i18n import I18nService, tr
 from app.logs import clear_logs, log_file, read_tail, setup_logging
 from app.monitor.profiles import DEFAULT_PROFILE, PROFILE_KEYS, profile_for
@@ -99,6 +102,8 @@ class SettingsPage(QWidget):
         self._on_presentmon_source_applied = on_presentmon_source_applied
         self._check_task: Task | None = None
         self._download_task: Task | None = None
+        self._backup_task: Task | None = None
+        self._backup_op = ""
         self._dynamic_visibility: dict[int, bool] = {}
         self._release_url = RELEASES_PAGE
         self.last_update = None
@@ -146,8 +151,10 @@ class SettingsPage(QWidget):
         layout.addWidget(self.search_edit)
 
         self.general_card = self._build_general_card()
+        self.backup_card = self._build_backup_card()
         self.logging_card = self._build_logging_card()
         layout.addWidget(self.general_card)
+        layout.addWidget(self.backup_card)
         layout.addWidget(self.logging_card, 1)
 
         self.no_match_label = QLabel(tr("set_search_no_match"))
@@ -249,8 +256,19 @@ class SettingsPage(QWidget):
         self.wizard_button.setToolTip(tr("set_run_wizard_tip"))
         self.dashboard_button.setText(tr("dash_custom_btn"))
         self.dashboard_button.setToolTip(tr("dash_custom_desc"))
+        self._backup_heading.setText(tr("backup_title"))
+        self._backup_hint.setText(tr("backup_hint"))
+        self.backup_password_edit.setPlaceholderText(tr("backup_password_ph"))
+        self.backup_export_button.setText(tr("backup_export_btn"))
+        self.backup_import_button.setText(tr("backup_import_btn"))
         self._version_label.setText(tr("set_version"))
         self.update_check.setText(tr("set_update_check"))
+        if hasattr(self, "_clean_schedule_label"):
+            self._clean_schedule_label.setText(tr("clean_schedule_title"))
+            self.clean_auto_check.setText(tr("clean_schedule_auto"))
+            self.clean_auto_check.setToolTip(tr("clean_schedule_auto_tip"))
+            self._refresh_clean_schedule_status()
+            self._rebuild_search_index()
         self.check_updates_button.setText(tr("set_check_updates"))
         self.release_button.setText(tr("set_open_release"))
         self.download_button.setText(tr("set_download_update"))
@@ -287,8 +305,14 @@ class SettingsPage(QWidget):
         16: "fps overlay cpu gpu hotkey presentmon оверлей накладання гарячі клавіші",
         17: "presentmon csv path source fps шлях джерело",
         18: "auto gaming mode automatic game start ігровий режим автоматично гра запуск",
+        19: "cleaner schedule auto clean cleanup reminder розклад автоочищення очищення нагадування",
+        20: "cleaner schedule status last run розклад статус останній запуск",
     }
     _SEARCH_LOGGING = "logging logs level folder clear refresh журнал події рівень папка очистити оновити"
+    _SEARCH_BACKUP = (
+        "backup restore export import zip password encrypt profiles settings "
+        "резервна копія бекап відновлення експорт імпорт пароль шифрування архів"
+    )
     _SEARCH_ACTIONS = (
         "save reset administrator wizard dashboard зберегти скинути адміністратор майстер панель"
     )
@@ -325,6 +349,16 @@ class SettingsPage(QWidget):
         self._search_logging_text = " ".join(
             (self._SEARCH_LOGGING, self.logging_card.windowTitle(), self._logging_heading.text())
         ).casefold()
+        self._search_backup_text = " ".join(
+            (
+                self._SEARCH_BACKUP,
+                self._backup_heading.text(),
+                self._backup_hint.text(),
+                self.backup_password_edit.placeholderText(),
+                self.backup_export_button.text(),
+                self.backup_import_button.text(),
+            )
+        ).casefold()
 
     def _set_item_visible(self, item, visible: bool) -> None:
         widget = item.widget()
@@ -353,6 +387,31 @@ class SettingsPage(QWidget):
             if item is not None:
                 self._set_item_visible(item, visible)
 
+    def _refresh_clean_schedule_status(self) -> None:
+        if not hasattr(self, "clean_schedule_status"):
+            return
+        try:
+            from app.cleaner.schedule import CleanerScheduler
+            schedule = CleanerScheduler().load()
+        except Exception:
+            self.clean_schedule_status.setText("")
+            return
+        scheduler = CleanerScheduler()
+        if not schedule.enabled:
+            self.clean_schedule_status.setText(tr("clean_schedule_disabled"))
+            return
+        last = (
+            datetime.fromtimestamp(schedule.last_run).strftime("%Y-%m-%d %H:%M")
+            if schedule.last_run > 0
+            else tr("clean_schedule_never")
+        )
+        cadence = tr(f"clean_schedule_{schedule.cadence}") if schedule.cadence in ("daily", "weekly", "monthly") else schedule.cadence
+        due = tr("clean_schedule_yes") if scheduler.is_due(schedule) else tr("clean_schedule_no")
+        auto = tr("clean_schedule_yes") if bool(self._service.get("clean_auto_enabled")) else tr("clean_schedule_no")
+        self.clean_schedule_status.setText(
+            f"{tr('clean_schedule_last', last=last)}  •  {tr('clean_schedule_due', cadence=cadence)}: {due}  •  {tr('clean_schedule_auto')}: {auto}"
+        )
+
     def _apply_search(self, query: str) -> None:
         if not hasattr(self, "_search_index"):
             return
@@ -362,6 +421,7 @@ class SettingsPage(QWidget):
                 self._set_grid_row_visible(row, True)
             self.general_card.setVisible(True)
             self.logging_card.setVisible(True)
+            self.backup_card.setVisible(True)
             self.actions_bar.setVisible(True)
             self.no_match_label.setVisible(False)
             return
@@ -378,6 +438,10 @@ class SettingsPage(QWidget):
         logging_match = query in self._search_logging_text
         self.logging_card.setVisible(logging_match)
         any_match |= logging_match
+
+        backup_match = query in self._search_backup_text
+        self.backup_card.setVisible(backup_match)
+        any_match |= backup_match
 
         actions_match = query in self._SEARCH_ACTIONS.casefold()
         self.actions_bar.setVisible(actions_match)
@@ -512,6 +576,16 @@ class SettingsPage(QWidget):
         self.update_status.setVisible(False)
         grid.addWidget(self.update_status, 14, 0, 1, 2)
 
+        self._clean_schedule_label = QLabel(tr("clean_schedule_title"))
+        grid.addWidget(self._clean_schedule_label, 19, 0)
+        self.clean_auto_check = QCheckBox(tr("clean_schedule_auto"))
+        self.clean_auto_check.setToolTip(tr("clean_schedule_auto_tip"))
+        grid.addWidget(self.clean_auto_check, 19, 1)
+        self.clean_schedule_status = QLabel("")
+        self.clean_schedule_status.setObjectName("cardSub")
+        self.clean_schedule_status.setWordWrap(True)
+        grid.addWidget(self.clean_schedule_status, 20, 0, 1, 2)
+
         self._profile_label = QLabel(tr("set_monitor_profile"))
         self._profile_label.setToolTip(tr("set_monitor_profile_tip"))
         grid.addWidget(self._profile_label, 15, 0)
@@ -620,6 +694,50 @@ class SettingsPage(QWidget):
         outer.addWidget(self.preview, 1)
         return card
 
+    def _build_backup_card(self) -> QFrame:
+        card = QFrame()
+        card.setObjectName("card")
+        outer = QVBoxLayout(card)
+        outer.setContentsMargins(SPACING_LG, SPACING_LG, SPACING_LG, SPACING_LG)
+        outer.setSpacing(SPACING_MD)
+
+        head = QHBoxLayout()
+        self._backup_heading = CardTitleLabel(tr("backup_title"))
+        head.addWidget(self._backup_heading)
+        head.addStretch(1)
+        outer.addLayout(head)
+
+        row = QHBoxLayout()
+        row.setSpacing(SPACING_SM)
+        self.backup_password_edit = QLineEdit()
+        self.backup_password_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.backup_password_edit.setClearButtonEnabled(True)
+        self.backup_password_edit.setPlaceholderText(tr("backup_password_ph"))
+        row.addWidget(self.backup_password_edit, 1)
+
+        self.backup_export_button = QPushButton(tr("backup_export_btn"))
+        self.backup_export_button.setProperty("secondary", True)
+        self.backup_export_button.clicked.connect(self.start_backup_export)
+        row.addWidget(self.backup_export_button)
+
+        self.backup_import_button = QPushButton(tr("backup_import_btn"))
+        self.backup_import_button.setProperty("secondary", True)
+        self.backup_import_button.clicked.connect(self.start_backup_restore)
+        row.addWidget(self.backup_import_button)
+        outer.addLayout(row)
+
+        self._backup_hint = QLabel(tr("backup_hint"))
+        self._backup_hint.setObjectName("cardSub")
+        self._backup_hint.setWordWrap(True)
+        outer.addWidget(self._backup_hint)
+
+        self.backup_status_label = QLabel("")
+        self.backup_status_label.setObjectName("cardSub")
+        self.backup_status_label.setWordWrap(True)
+        self.backup_status_label.setVisible(False)
+        outer.addWidget(self.backup_status_label)
+        return card
+
     # ---------- values ----------
 
     def _sync_theme_check(self) -> None:
@@ -652,6 +770,7 @@ class SettingsPage(QWidget):
         self.start_minimized_check.setChecked(self._service.get("start_minimized"))
         self.tray_metrics_check.setChecked(self._service.get("tray_metrics"))
         self.update_check.setChecked(bool(self._service.get("update_check_enabled")))
+        self.clean_auto_check.setChecked(bool(self._service.get("clean_auto_enabled")))
         self.temp_alerts_check.setChecked(self._service.get("temp_alerts_enabled"))
         self.quiet_games_check.setChecked(bool(self._service.get("alerts_quiet_during_games")))
         self.auto_gaming_check.setChecked(bool(self._service.get("auto_gaming_mode")))
@@ -663,6 +782,7 @@ class SettingsPage(QWidget):
         level = self._service.get("log_level")
         level_index = self.level_combo.findData(level)
         self.level_combo.setCurrentIndex(level_index if level_index >= 0 else 1)
+        self._refresh_clean_schedule_status()
 
     def collect_values(self) -> dict[str, object]:
         return {
@@ -683,6 +803,7 @@ class SettingsPage(QWidget):
             "dashboard_hidden": serialize_dashboard_hidden(self._dashboard_hidden),
             "log_level": str(self.level_combo.currentData()),
             "theme": str(self.theme_combo.currentData()),
+            "clean_auto_enabled": bool(self.clean_auto_check.isChecked()),
         }
 
     def save(self) -> None:
@@ -1044,3 +1165,110 @@ class SettingsPage(QWidget):
             self.status_label.setText(tr("set_admin_failed", code=result))
             return
         QApplication.quit()
+
+    def _ask_save_backup_path(self) -> str:
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        return QFileDialog.getSaveFileName(
+            self,
+            tr("backup_export_title"),
+            str(data_root() / f"pcoptimizer_backup_{stamp}.zip"),
+            tr("backup_file_filter"),
+        )[0]
+
+    def _ask_open_backup_path(self) -> str:
+        return QFileDialog.getOpenFileName(
+            self,
+            tr("backup_import_title"),
+            str(data_root()),
+            tr("backup_file_filter"),
+        )[0]
+
+    def _ask_restore_confirm(self) -> bool:
+        from PySide6.QtWidgets import QMessageBox
+
+        answer = QMessageBox.question(
+            self,
+            tr("backup_restore_confirm_title"),
+            tr("backup_restore_confirm"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def start_backup_export(self) -> None:
+        if self._backup_task is not None:
+            return
+        path = self._ask_save_backup_path()
+        if not path:
+            return
+        password = self.backup_password_edit.text() or None
+        target = Path(path)
+        if not target.suffix:
+            target = target.with_suffix(".pcobk" if password else ".zip")
+
+        def fn() -> ExportResult:
+            service = BackupService(settings_path=self._service.path)
+            return service.export_backup(target, password=password)
+
+        self._start_backup_task("export", fn)
+
+    def start_backup_restore(self) -> None:
+        if self._backup_task is not None:
+            return
+        path = self._ask_open_backup_path()
+        if not path:
+            return
+        if not self._ask_restore_confirm():
+            return
+        password = self.backup_password_edit.text() or None
+        source = Path(path)
+
+        def fn() -> RestoreResult:
+            service = BackupService(settings_path=self._service.path)
+            return service.restore_backup(source, password=password)
+
+        self._start_backup_task("restore", fn)
+
+    def _start_backup_task(self, op: str, fn: Callable[[], object]) -> None:
+        self._backup_op = op
+        task = Task(fn, parent=self)
+        self._backup_task = task
+        self.backup_export_button.setEnabled(False)
+        self.backup_import_button.setEnabled(False)
+        task.done.connect(self._on_backup_done)
+        task.failed.connect(self._on_backup_failed)
+        task.cancelled.connect(self._on_backup_cancelled)
+        task.start()
+
+    def _finish_backup_task(self) -> None:
+        self._backup_task = None
+        self.backup_export_button.setEnabled(True)
+        self.backup_import_button.setEnabled(True)
+
+    def _on_backup_done(self, result: object) -> None:
+        self._finish_backup_task()
+        self._backup_op = ""
+        if isinstance(result, RestoreResult):
+            self._service.load()
+            setup_logging(self._service.get("log_level"), directory=self._log_directory)
+            I18nService.instance().set_language(str(self._service.get("language")))
+            self.load_values()
+            self._set_backup_status(tr("backup_restored_ok", count=len(result.restored)))
+        elif isinstance(result, ExportResult):
+            self._set_backup_status(tr("backup_exported_ok", path=str(result.path)))
+
+    def _on_backup_failed(self, message: str) -> None:
+        self._finish_backup_task()
+        self._backup_op = ""
+        self._set_backup_status(tr("backup_failed", msg=message), error=True)
+
+    def _on_backup_cancelled(self) -> None:
+        self._finish_backup_task()
+        self._backup_op = ""
+
+    def _set_backup_status(self, text: str, error: bool = False) -> None:
+        self.backup_status_label.setObjectName("errorLine" if error else "cardSub")
+        self.backup_status_label.style().unpolish(self.backup_status_label)
+        self.backup_status_label.style().polish(self.backup_status_label)
+        self.backup_status_label.setText(text)
+        self.backup_status_label.setVisible(True)

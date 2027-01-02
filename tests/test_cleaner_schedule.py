@@ -82,3 +82,29 @@ def test_corrupt_store_falls_back_to_default(tmp_path) -> None:
     scheduler = CleanerScheduler(store=store, now=lambda: 1000.0)
 
     assert scheduler.schedule == CleanerSchedule()
+
+
+def test_reminder_due_throttles_and_follows_last_run(tmp_path) -> None:
+    clock = [0.0]
+    scheduler = CleanerScheduler(store=tmp_path / "schedule.json", now=lambda: clock[0])
+    scheduler.set_enabled(True)
+    scheduler.set_cadence("weekly")
+    scheduler.set_target_ids(("user_temp",))
+
+    assert scheduler.last_run == 0.0
+    assert scheduler.schedule.last_reminded == 0.0
+    assert scheduler.reminder_due(now=8 * _DAY) is True
+
+    clock[0] = 8 * _DAY
+    scheduler.mark_reminded()
+    assert scheduler.reminder_due() is False
+    assert scheduler.reminder_due(now=8 * _DAY + 6 * _DAY) is False
+    assert scheduler.reminder_due(now=8 * _DAY + 7 * _DAY) is True
+
+    clock[0] = 20 * _DAY
+    scheduler.mark_run()
+    assert scheduler.reminder_due() is False
+    clock[0] = 27 * _DAY
+    assert scheduler.reminder_due() is True
+    assert scheduler.mark_reminded().last_reminded == 27 * _DAY
+    assert scheduler.reminder_due() is False

@@ -246,8 +246,12 @@ class CleanerPage(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        if self._scheduler.is_due():
+        if self._scheduler.reminder_due():
             self._schedule_due = True
+            try:
+                self._scheduler.mark_reminded()
+            except OSError:
+                pass
         if not self._scans and self._task is None:
             self.start_scan()
 

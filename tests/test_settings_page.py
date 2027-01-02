@@ -190,6 +190,7 @@ def test_collect_values_shape(qapp, tmp_path) -> None:
         "language",
         "ui_scale",
         "dashboard_hidden",
+        "clean_auto_enabled",
         "overlay_enabled",
         "presentmon_csv_path",
     }

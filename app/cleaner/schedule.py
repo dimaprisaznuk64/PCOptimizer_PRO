@@ -33,6 +33,7 @@ class CleanerSchedule:
     cadence: str = DEFAULT_CADENCE
     target_ids: tuple[str, ...] = ()
     last_run: float = 0.0
+    last_reminded: float = 0.0
 
     @property
     def cadence_days(self) -> int:
@@ -45,6 +46,7 @@ class CleanerSchedule:
             "cadence_days": self.cadence_days,
             "target_ids": list(self.target_ids),
             "last_run": self.last_run,
+            "last_reminded": self.last_reminded,
         }
 
     @classmethod
@@ -61,11 +63,16 @@ class CleanerSchedule:
             last_run = float(data.get("last_run", 0.0) or 0.0)
         except (TypeError, ValueError):
             last_run = 0.0
+        try:
+            last_reminded = float(data.get("last_reminded", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            last_reminded = 0.0
         return cls(
             enabled=bool(data.get("enabled", False)),
             cadence=str(cadence),
             target_ids=ids,
             last_run=last_run,
+            last_reminded=last_reminded,
         )
 
 
@@ -133,7 +140,11 @@ class CleanerScheduler:
         return self.save(replace(self._schedule, target_ids=ids))
 
     def mark_run(self) -> CleanerSchedule:
-        return self.save(replace(self._schedule, last_run=self._now()))
+        now = self._now()
+        return self.save(replace(self._schedule, last_run=now, last_reminded=now))
+
+    def mark_reminded(self) -> CleanerSchedule:
+        return self.save(replace(self._schedule, last_reminded=self._now()))
 
     def is_due(self, schedule: CleanerSchedule | None = None, *, now: float | None = None) -> bool:
         current = schedule if schedule is not None else self._schedule
@@ -141,3 +152,12 @@ class CleanerScheduler:
             return False
         current_time = self._now() if now is None else now
         return current_time - current.last_run >= current.cadence_days * _DAY_SECONDS
+
+    def reminder_due(self, schedule: CleanerSchedule | None = None, *, now: float | None = None) -> bool:
+        current = schedule if schedule is not None else self._schedule
+        if not self.is_due(current, now=now):
+            return False
+        current_time = self._now() if now is None else now
+        if current.last_reminded <= current.last_run:
+            return True
+        return current_time - current.last_reminded >= current.cadence_days * _DAY_SECONDS

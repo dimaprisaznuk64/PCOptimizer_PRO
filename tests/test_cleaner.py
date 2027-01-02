@@ -892,3 +892,163 @@ def test_page_shows_age_and_scan_details(qapp, tmp_path) -> None:
     assert "3" in page.table.item(0, 0).toolTip()
     details = page.table.item(0, 2).toolTip()
     assert str(big) in details
+
+
+class _StubTray:
+    def __init__(self) -> None:
+        self.messages: list[tuple[str, str]] = []
+
+    def show_message(self, title: str, body: str) -> None:
+        self.messages.append((title, body))
+
+
+def _write_due_schedule(target_ids: tuple[str, ...]) -> CleanerScheduler:
+    scheduler = CleanerScheduler()
+    scheduler.save(
+        CleanerSchedule(
+            enabled=True,
+            cadence="daily",
+            target_ids=target_ids,
+            last_run=0.0,
+            last_reminded=0.0,
+        )
+    )
+    return scheduler
+
+
+def test_main_window_startup_schedule_reminds_without_deleting(
+    qapp, tmp_path, monkeypatch
+) -> None:
+    from app.settings import SettingsService
+    from app.ui.activity import ActivityLog
+    from app.ui.main_window import MainWindow
+
+    folder = tmp_path / "cache"
+    folder.mkdir()
+    victim = folder / "victim.txt"
+    victim.write_bytes(b"keep me")
+    target = CleanTarget("cache", "Cache", "System", paths=(str(folder),))
+    real_service = CleanerService
+    calls: list[object] = []
+    monkeypatch.setattr(
+        "app.cleaner.service.CleanerService",
+        lambda *a, **kw: (calls.append(1), real_service([target]))[1],
+    )
+    scheduler = _write_due_schedule(("cache",))
+    settings = SettingsService(data={"clean_auto_enabled": False})
+    window = MainWindow(settings=settings)
+    tray = _StubTray()
+    window.tray = tray
+
+    window.schedule_cleaner_check(delay_ms=0)
+    assert _wait_until(qapp, lambda: len(tray.messages) >= 1)
+
+    assert tray.messages[0][0] == tr("clean_schedule_title")
+    assert tr("clean_schedule_due").split("{")[0] in tray.messages[0][1]
+    entries = ActivityLog.instance().entries(limit=10)
+    assert any(e.title == tr("clean_schedule_title") and e.level == "warn" for e in entries)
+    assert window.page("cleaner")._schedule_due is True
+    assert victim.exists()
+    assert calls == []
+    assert scheduler.load().last_reminded > 0
+
+    window._run_cleaner_schedule()
+    assert len(tray.messages) == 1
+
+
+def test_main_window_opt_in_auto_clean_runs_once_on_schedule(
+    qapp, tmp_path, monkeypatch
+) -> None:
+    from app.settings import SettingsService
+    from app.ui.activity import ActivityLog
+    from app.ui.main_window import MainWindow
+
+    folder = tmp_path / "cache"
+    folder.mkdir()
+    victim = folder / "victim.txt"
+    victim.write_bytes(b"x" * 1024)
+    target = CleanTarget("cache", "Cache", "System", paths=(str(folder),))
+    real_service = CleanerService
+    monkeypatch.setattr(
+        "app.cleaner.service.CleanerService", lambda *a, **kw: real_service([target])
+    )
+    scheduler = _write_due_schedule(("cache",))
+    settings = SettingsService(data={"clean_auto_enabled": True})
+    window = MainWindow(settings=settings)
+    tray = _StubTray()
+    window.tray = tray
+
+    window.schedule_cleaner_check(delay_ms=0)
+    assert _wait_until(
+        qapp,
+        lambda: window._cleaner_auto_task is None
+        and any(m[0] == tr("clean_auto_ran") for m in tray.messages),
+    )
+
+    assert not victim.exists()
+    msg = tray.messages[-1][1]
+    assert tr("clean_auto_ran_msg").split("{")[0] in msg
+    assert any(e.title == tr("clean_auto_ran") for e in ActivityLog.instance().entries(limit=10))
+    assert scheduler.load().last_run > 0
+    cleaner = window.page("cleaner")
+    assert cleaner._schedule_due is False
+    assert msg in cleaner.status_label.text()
+
+    count = len(tray.messages)
+    window._run_cleaner_schedule()
+    assert len(tray.messages) == count
+    assert window._cleaner_auto_task is None
+
+
+def test_main_window_auto_clean_blocked_by_corrupt_whitelist(
+    qapp, tmp_path, monkeypatch
+) -> None:
+    from app.settings import SettingsService, data_root
+    from app.ui.main_window import MainWindow
+
+    folder = tmp_path / "cache"
+    folder.mkdir()
+    victim = folder / "victim.txt"
+    victim.write_bytes(b"keep me")
+    target = CleanTarget("cache", "Cache", "System", paths=(str(folder),))
+    real_service = CleanerService
+    monkeypatch.setattr(
+        "app.cleaner.service.CleanerService", lambda *a, **kw: real_service([target])
+    )
+    root = data_root()
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "cleaner_whitelist.json").write_text("{bad", encoding="utf-8")
+    scheduler = _write_due_schedule(("cache",))
+    settings = SettingsService(data={"clean_auto_enabled": True})
+    window = MainWindow(settings=settings)
+    tray = _StubTray()
+    window.tray = tray
+
+    window._run_cleaner_schedule()
+    assert _wait_until(qapp, lambda: window._cleaner_auto_task is None and bool(tray.messages))
+
+    assert tray.messages[0][0] == tr("clean_schedule_title")
+    assert tray.messages[0][1] == tr("clean_auto_blocked")
+    assert victim.exists()
+    state = scheduler.load()
+    assert state.last_run == 0.0
+    assert state.last_reminded > 0
+
+
+def test_main_window_auto_clean_skips_while_cleaner_task_active(qapp, monkeypatch) -> None:
+    from app.settings import SettingsService
+    from app.ui.main_window import MainWindow
+
+    _write_due_schedule(("cache",))
+    settings = SettingsService(data={"clean_auto_enabled": True})
+    window = MainWindow(settings=settings)
+    tray = _StubTray()
+    window.tray = tray
+    cleaner = window.page("cleaner")
+    cleaner._task = object()
+
+    window._run_cleaner_schedule()
+
+    assert tray.messages == []
+    assert window._cleaner_auto_task is None
+    cleaner._task = None
